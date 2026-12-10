@@ -25,3 +25,7 @@ The quick generator covers setup details and selective playstyle notes; it inclu
 `python3 refresh/benchmark.py` uses 1,000 synthetic weapons and 320 synthetic armor pieces to exercise Hunter/Void in both modes. It measures local rank/render time and RSS separately from the cold public Manifest download. A public definition table is much larger than the synthetic table; never materialize the full table for each refresh.
 
 On the development machine, synthetic rank/render took about one second and 44 MiB peak RSS. A separate cold pass across the real 190 MiB public table took about 12 seconds with a tiny selection. The full-table parse used about 1.3 GiB peak RSS. These are local, one-run measurements, not mobile latency or production capacity claims.
+
+### All subclasses and gear pictures
+Choose **All subclasses** to rank from the same capture for Solar, Arc, Void, Stasis, Strand, and Prismatic. Use the report’s filters to switch subclass without reading Bungie again. One-subclass refresh remains available when speed matters. If an older ranker rejects the option, update both the ranker and private Site; `GET /healthz` on the updated ranker reports feature support without requesting any inventory.
+Gear pictures come from public Bungie icons and are embedded when available. A report with zero embedded pictures says so. Missing images do not block ranking or require changing Bungie permissions.
