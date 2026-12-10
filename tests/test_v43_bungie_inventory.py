@@ -208,7 +208,8 @@ class DirectInventory(unittest.TestCase):
             self.assertIn("Bungie inventory", html)
             self.assertIn('id="crucible-pool"', html)
             self.assertNotIn(WEAPON_ID, html)
-            self.assertIn('"payload":null', html)
+            self.assertNotIn('"payload":', html)
+            self.assertIn('View rolled setup', html)
 
     def test_download_loader_uses_only_versioned_public_manifest_path(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -6,7 +6,7 @@ from artifact_advisor import INDEX as ARTIFACT_INDEX
 from subclass_advisor import CATALOG
 import item_art, pvp_fit
 from functools import lru_cache
-import armor_mods, build_choices, dim_handoff, private_crucible, vault_display, vault_manual, vault_community, vault_decisions, vault_slots, vault_build_guard, weapon_perks
+import armor_mods, build_choices, dim_handoff, manual_crucible, private_crucible, vault_display, vault_manual, vault_community, vault_decisions, vault_slots, vault_build_guard, weapon_perks
 ARTIFACT_BOARD={a["name"]:{p["name"]:p["tier"] for p in a["perks"]} for a in ARTIFACT_INDEX["artifacts"]}
 
 ELEMENTS=("Solar","Arc","Void","Stasis","Strand","Prismatic")
@@ -265,13 +265,6 @@ CSS="""
 :root{color-scheme:light;--base:#f4f7fa;--paper:#fff;--ink:#122536;--muted:#42566a;--line:#d3dfe8;--accent:#115c64}*{box-sizing:border-box}html{scroll-padding-top:1rem}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.52 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:1.15rem}.hero{padding:clamp(1.2rem,4vw,2.35rem);background:#112a3a;color:#fff;border-radius:1rem}.hero h1{margin:.28rem 0 .65rem;line-height:1.12;font-size:clamp(2rem,6vw,3.6rem);max-width:25ch}.hero p{margin:0;max-width:68ch;color:#dbe6ee}.kicker{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#a7e0da}.start,.filter,.build,.sources{background:var(--paper);border:1px solid var(--line);border-radius:.85rem;padding:1rem}.start{margin-top:1rem}.start h2,.filter h2,.sources h2{margin:0 0 .4rem}.start p{margin:0}.filter{margin:1rem 0;display:grid;gap:.7rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.7rem}.filter label{display:grid;gap:.3rem;font-size:.9rem;font-weight:650}select,input,button{font:inherit;color:var(--ink);min-height:44px;border:1px solid #aec4d1;border-radius:.5rem;background:#fff;padding:.4rem .55rem;min-width:0}button{cursor:pointer}.actions{display:flex;gap:.5rem;flex-wrap:wrap}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr));gap:1rem;align-items:start}.build{min-width:0;border-top:.3rem solid var(--stripe)}.tags{display:flex;gap:.35rem;flex-wrap:wrap;margin:.15rem 0 .5rem}.tag{border-radius:25px;background:#e9f2f6;padding:.12rem .5rem;font-size:.8rem;font-weight:650}.build h2{margin:.2rem 0;line-height:1.2}.build dl{margin:.65rem 0 0}.build dt{font-size:.83rem;font-weight:750;margin:.55rem 0 .08rem;color:#36516a}.build dd{margin:0;overflow-wrap:anywhere}.muted{color:var(--muted)}[hidden]{display:none!important}a{color:var(--accent)}.sources{margin:1rem 0}.sources ul{margin:.2rem 0;padding-left:1.2rem}:focus-visible{outline:3px solid #227477;outline-offset:2px}@media print{.filter,button{display:none!important}body{background:white;color:black}.hero{background:white;color:black;border:1px solid #9eadb0}.hero p,.kicker{color:#222}.cards{display:block}.build{break-inside:avoid;margin:.6rem 0}[hidden]{display:block!important}#empty{display:none!important}}
 """
 CSS+="""
-.dim-try{margin:.7rem 0 .3rem;padding:.7rem;border-radius:.6rem;background:#eef7f7;overflow-wrap:anywhere}
-.dim-open{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .75rem;background:#115c64;color:white;border-radius:.5rem;text-decoration:none;font-weight:700}
-.dim-fallback summary{cursor:pointer;padding:.38rem 0;color:var(--accent);font-weight:600}
-.dim-preview-note{font-size:.9rem;color:var(--muted)}
-.dim-link{width:100%;font:inherit;min-height:5rem;resize:vertical;margin:.4rem 0}
-.dim-try p{margin:.35rem 0}.dim-actions{align-items:center}
-@media print{.dim-try,.dim-private{display:none!important}}
 """
 CSS+="""
 .report-nav{position:sticky;top:0;z-index:1;display:flex;gap:.55rem;padding:.45rem 0;
@@ -281,7 +274,6 @@ CSS+="""
 details>summary{cursor:pointer} .build-more>summary,.evidence-more>summary,.filter-wrap>summary,.hero-more>summary{
   padding:.55rem 0;font-weight:700;min-height:44px}.role-badge{background:#dcefed;color:#124b51}
 .build-headline{font-size:.91rem;margin:.45rem 0}.setup-status{font-size:.88rem;color:var(--muted)}
-.dim-checklist ul{margin:.25rem 0;padding-left:1.15rem}.dim-checklist li{margin:.14rem 0}
 .decision-reason{font-size:.87rem;color:var(--muted);margin-bottom:.4rem}.vault-totals{margin:.45rem 0}
 .vault-controls{display:flex;align-items:center;gap:.55rem;margin:.7rem 0}
 .vault-controls button[aria-pressed="true"]{background:#17665f;color:white;border-color:#56beaf}
@@ -291,7 +283,6 @@ details>summary{cursor:pointer} .build-more>summary,.evidence-more>summary,.filt
 .gear-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:.6rem 0}
 .gear-tile{border-radius:.6rem;background:#eaf1f6;padding:.55rem .65rem;min-width:0;overflow-wrap:anywhere}
 .gear-tile small{display:block;color:var(--muted);margin-bottom:.15rem}.gear-tile .eligibility{margin-top:.23rem}
-.dim-meter{display:block;width:100%;height:.65rem;margin:.3rem 0 .6rem;accent-color:#168279}
 .decision-evidence{font-size:.87rem;color:var(--muted);margin:.3rem 0}.decision-evidence summary{min-height:30px;color:var(--accent)}
 .report-nav a[aria-current="location"]{font-weight:800;text-decoration:none}
 @media(max-width:560px){main{padding:.68rem}.hero h1{font-size:1.65rem}.hero p{font-size:.9rem}
@@ -302,8 +293,8 @@ details>summary{cursor:pointer} .build-more>summary,.evidence-more>summary,.filt
  .hero{background:#132736}.report-nav a,.gear-tile{background:#233849}
  .report-nav a[aria-current="location"]{background:#196960;color:white}
  .tag{background:#233e50;color:#eaf6fa}.role-badge{background:#154e50;color:#c6faf2}
- .dim-try{background:#203949}.dim-open,.crucible-roll{background:#17665f}
- .dim-meter{accent-color:#58d0c1}.build dt{color:#b3d0e1}
+ .crucible-roll{background:#17665f}
+ .build dt{color:#b3d0e1}
  .gear-tile .eligibility{color:#f5ce91} select,input,button{background:#1b2c3b;border-color:#527085}
  .crucible{background:#1c3445;border-color:var(--line)}
  #vault-decisions .vault-card{background:#162632;border-color:var(--line)}
@@ -371,7 +362,6 @@ CSS+="""
 .gun-default{color:var(--accent);font-size:.68rem;font-weight:700;margin-left:.4rem}
 .quick-row{display:flex;gap:.5rem;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:.2rem 0}
 .quick-ready{font-size:.83rem;font-weight:670;color:var(--muted)}
-.quick-handoff .dim-open{justify-content:center}
 .build-compact summary{font-weight:700}
 .pvp-why{font-size:.86rem;color:var(--muted);margin:.35rem 0}
 .pvp-why p{margin:.25rem 0 .6rem}
@@ -389,7 +379,6 @@ CSS+="""
 .matrix-status{font-size:.8rem;color:var(--muted)}
 .matrix-replacement{font-size:.84rem;color:var(--muted);margin:.35rem 0}
 .matrix-status:empty{display:none}
-@media(max-width:430px){.quick-handoff .dim-open{width:100%}}
 @media print{.weapon-card .build[hidden]{display:block!important}}
 """
 
@@ -514,24 +503,19 @@ if(typeof window!=='undefined' && window.addEventListener){
   });
   window.addEventListener('afterprint',()=>{for(const d of printDetails)d.open=false;printDetails=[]});
 }
-for (const block of document.querySelectorAll('.dim-try')){
-  const open=block.querySelector('.dim-open');
-  const panel=block.querySelector('.dim-fallback');
-  if(!open||!panel)continue;
-  const field=panel.querySelector('.dim-link');
-  const download=panel.querySelector('.dim-download');
-  const status=panel.querySelector('.dim-status');
-  download.href='data:text/plain;charset=utf-8,'+encodeURIComponent(open.href);
-  panel.querySelector('.dim-copy').addEventListener('click',async()=>{
-    try{
-      await navigator.clipboard.writeText(field.value);
-      status.textContent='Copied. Paste into DIM → Loadouts → Import Loadout.';
-    }catch{
-      field.focus();field.select();field.setSelectionRange(0,field.value.length);
-      status.textContent='Copy the selected link manually, or download the text file.';
-    }
-  });
-}
+document.addEventListener('buildcraft:view-setup',event=>{
+  const id=event.detail;
+  const target=cards.find(c=>c.id===id);
+  if(!target)return;
+  for(const key of inputs)$(key).value='';
+  const group=choiceGroups.find(f=>f.cards.includes(target));
+  if(group)group.selected=id;
+  filter();
+  history.replaceState(null,'','#'+id);
+  target.scrollIntoView({block:'start'});
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+});
 """
 def dim_actions(v):
     ready=v.get("readiness")
@@ -771,6 +755,7 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
     if d.get("vault_review") is not None and protection is None:
         protection=vault_build_guard.build_guard(d,None)
     ordered=sorted(d["builds"],key=display_order)
+    ordered=[{k:v for k,v in b.items() if k!="dim_import"} for b in ordered]
     art_css={}
     @lru_cache(maxsize=1024)
     def thumbnail(h):
@@ -859,10 +844,10 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
             choice+=f' data-matrix-selection="{esc(json.dumps(build_choices.tuple_for(b),ensure_ascii=True))}"'
             if b.get("weapon_matrix_default"):choice+=' data-matrix-default="true"'
         if i in radio_indexes:
-            body=(try_panel(b)+why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>')
+            body=(why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>')
             title=f'<noscript><h2>{esc(b["name"])}</h2></noscript>'
         else:
-            body=try_panel(b)+why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>'
+            body=why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>'
             title=f'<div class="tags">{badges}</div><h2>{esc(b["name"])}</h2>'
         initially_hidden=" hidden" if b.get("weapon_matrix_id") and not b.get("weapon_matrix_default") else ""
         elements[i]=f'<article class="build" id="setup-{i}"{initially_hidden}{choice} {attrs} data-situations="{situ}" style="--stripe:{COLORS[b["subclass"]]}">{title}{body}</article>'
@@ -918,18 +903,16 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
             cards_html.append(f'<section class="choice-family weapon-card" data-choice-family style="--stripe:{COLORS[e]}">'
                               f'<header class="choice-shell"><div class="tags"><span class="tag">{esc(m)}</span><span class="tag">{esc(e)}</span>{set_tag}{where}</div><h2>{esc(f)}</h2>'
                               f'<fieldset class="gun-picker" hidden><legend>Choose your {esc(build_choices.RADIO_SLOTS[slot])} weapon</legend>{"".join(picks)}</fieldset>'
-                              f'<noscript><p class="choice-tip">Choose the DIM link for your weapon.</p></noscript></header>{"".join(elements[i] for i in indexes)}</section>')
+                              f'<noscript><p class="choice-tip">Open with JavaScript to switch weapons.</p></noscript></header>{"".join(elements[i] for i in indexes)}</section>')
             continue
         links=[]
         for i in indexes:
             b=ordered[i]
-            v=b.get("dim_import")
-            status=(f'{dim_handoff.gear_count(v["payload"])}/8 ready' if v and v["payload"] else "Manual setup") if d.get("dim_private") else ""
             label=b.get("choice_label","Recommended setup")
             detail=b.get("choice_summary","Original recommendation for this goal.")
-            links.append(f'<a class="choice-link" href="#setup-{i}" data-choice-target="setup-{i}"><strong>{esc(label)}</strong><span>{esc(status)}</span><small>{esc(detail)}</small></a>')
+            links.append(f'<a class="choice-link" href="#setup-{i}" data-choice-target="setup-{i}"><strong>{esc(label)}</strong><small>{esc(detail)}</small></a>')
         m,e,f=build_choices.scenario(ordered[root])
-        tip="Choose a setup to see the gear and its DIM preview." if d.get("dim_private") else "Choose a setup to see the gear and how to play it."
+        tip="Choose a setup to see the gear and how to play it."
         cards_html.append(f'<section class="choice-family" data-choice-family><header class="choice-shell"><h2>{esc(e)} · {esc(f)}</h2><p class="choice-tip">{esc(m)} · {tip}</p><nav class="choice-links" aria-label="Choose a {esc(e)} setup">{"".join(links)}</nav><p class="choice-tip" data-choice-status role="status" aria-live="polite"></p><noscript><p>Tap a choice to jump to its full card.</p></noscript></header>{"".join(elements[i] for i in indexes)}</section>')
     sources=''.join(f'<li><a rel="noreferrer" href="{esc(s["url"])}">{esc(s["name"])}</a></li>' for s in d.get("sources",[]))
     bench_html=''
@@ -943,17 +926,13 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
         bench_html+=f'<section class="sources"><h2>Observed rotations (not normalized)</h2><p>{esc(observed["scope"])}</p><ul>{rows}</ul></section>'
     access=access_line(d)
     access_html=f'<p>{esc(access)}</p>' if access else ''
-    privacy = "This report contains your exact DIM links. Keep it private." if hosted else "This file contains your exact DIM links. Open it in a browser and keep it private."
-    if d.get("private_inventory") and not d.get("dim_private"):
-        privacy = "This report contains your private inventory recommendations. Keep it private."
-    private_html=f'<p class="dim-private">{privacy}</p>' if d.get("dim_private") or d.get("private_inventory") else ''
-    inventory_info=d.get("inventory_source") if d.get("private_inventory") else None
+    private_report=d.get("private_inventory") or d.get("dim_private")
+    private_html='<p>This report contains private inventory recommendations. Keep it private.</p>' if private_report else ''
+    inventory_info=d.get("inventory_source") if d.get("private_inventory") and d.get("inventory_source",{}).get("source")=="Bungie" else None
     if inventory_info:
         notes="".join(f"<li>{esc(note)}</li>" for note in inventory_info["notes"])
         private_html+=f'<details><summary>Bungie inventory · {esc(inventory_info["captured_at"])}</summary><ul>{notes}</ul></details>'
-    environment_note = "This app stages DIM previews only. It never moves or equips gear." if hosted else "This file works offline. DIM and source links need internet."
-    if inventory_info and not d.get("dim_private"):
-        environment_note = "These recommendations use the captured Bungie inventory. Set up builds in Destiny."
+    environment_note="Set up builds manually in Destiny. Buildcraft does not move or equip gear."
     vault_html=''
     if d.get("vault_review") is not None and inventory_info:
         matched=len(protection.ids) if protection else 0
@@ -1050,15 +1029,15 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
     links=('<a href="#builds" aria-current="location">Builds</a>' if ordered else '')+('<a href="#vault-decisions">Vault decisions</a>' if vault_html else '')
     nav=f'<nav class="report-nav" aria-label="Report sections">{links}</nav>' if links else ""
     rank_line='<p class="muted">Best estimated fit is a scenario-specific heuristic, not measured DPS. Variety is shown as a separate option.</p>' if any(b.get("recommendation_role") for b in ordered) else ""
-    path.write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>{esc(d["title"])}</title><style>{private_crucible.STYLE}{CSS}{vault_css}{"".join(art_css.values())}</style></head><body><main>
+    path.write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>{esc(d["title"])}</title><style>{manual_crucible.STYLE}{CSS}{vault_css}{"".join(art_css.values())}</style></head><body><main>
 {nav}<header class="hero"><div class="kicker">Destiny Buildcraft</div><h1>{esc(d["title"])}</h1><details class="hero-more"><summary>Report scope</summary><p>{esc(d["summary"])}</p>{access_html}</details>{private_html}</header>
 <section id="builds" aria-label="Builds">
-{private_crucible.panel(private_crucible.pool(d))}
+{manual_crucible.panel(manual_crucible.pool(ordered))}
 <section class="start"><h2>Start here</h2><p>{esc(d["start_here"])}</p>{rank_line}</section>
 <details class="filter-wrap" aria-label="Filter builds"{no_builds}><summary>Find a build · Filters</summary><div class="filter"><p class="muted">Builds must match every selected filter. They don’t change Vault decisions.</p><div class="grid">{filters}<label for="query">Search gear or abilities<input id="query" type="search" placeholder="e.g. Motif-41"></label></div><div class="actions"><button id="reset">Reset filters</button></div><div id="summary" role="status" aria-live="polite">Open in a browser with JavaScript if filters are inactive.</div></div></details>
 <p id="empty" hidden style="{'display:none' if not ordered else ''}">No builds match. Try a different mode or clear a filter.</p><div class="cards">{''.join(cards_html)}</div></section>
 {vault_html}<details class="sources evidence-more"><summary>Sources and benchmarks</summary><ul>{sources}</ul><p class="muted">{environment_note}</p>{bench_html}</details></main><script>{JS}
-{private_crucible.JS}</script></body></html>''',encoding='utf-8')
+{manual_crucible.JS}</script></body></html>''',encoding='utf-8')
 
 def checked_return_url(value):
     if value is None:
@@ -1511,13 +1490,9 @@ def main():
                    help="web: private hosting entry point; html: downloadable standalone report (default).")
     a.add_argument("--bungie-source",type=pathlib.Path,
                    help="Use the same private Buildcraft Bungie snapshot used to rank the builds.")
-    a.add_argument("--bungie-dim-preview",action="store_true",
-                   help="Enable optional DIM previews for a matching Bungie shortlist with the same option.")
     a.add_argument("--bungie-items",type=pathlib.Path,help="Offline English item Manifest JSON for --bungie-source.")
     a.add_argument("--dim-source",action="append",default=[],type=pathlib.Path,
-                   help="Add personal Try It Out previews using the exact DIM export used to build the report. Repeat for CSVs. Omit to make a shareable report.")
-    a.add_argument("--weapon-sockets",type=pathlib.Path,
-                   help="Optional matching Bungie GetProfile JSON with currently enabled socket plugs. Only used with --dim-source.")
+                   help="Read a private legacy DIM export to identify gear copies; does not create handoffs.")
     a.add_argument("--vault-source",action="append",default=[],type=pathlib.Path,
                    help="Same DIM export for visible vault fingerprints only; this does not add DIM loadout links.")
     a.add_argument("--vault-icon-dir",type=pathlib.Path,
@@ -1528,11 +1503,10 @@ def main():
                    help="Opt into expanded audit detail instead of the default Keep/Clear checklist.")
     args=a.parse_args()
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}',args.stem):a.error("Use a simple filename stem.")
-    if (args.bungie_items or args.bungie_dim_preview) and not args.bungie_source:
+    if args.bungie_items and not args.bungie_source:
         a.error("Bungie options require --bungie-source.")
-    if args.bungie_source and (args.dim_source or args.vault_source or args.weapon_sockets):
+    if args.bungie_source and (args.dim_source or args.vault_source):
         a.error("Use one inventory source per report.")
-    if args.weapon_sockets and not args.dim_source:a.error("--weapon-sockets requires the matching --dim-source.")
     try:
         roll_index=vault_community.load(args.roll_evidence) if args.roll_evidence else None
         with args.report.open("rb") as f: raw=f.read(6_000_001)
@@ -1555,27 +1529,11 @@ def main():
                 a.error("The report and Bungie snapshot come from different captures.")
             d["inventory_source"]=inventory.provenance
             d["private_inventory"]=True
-            if args.bungie_dim_preview:
-                if not (expected and ranked_source.get("dim_preview") and ranked_source.get("handoff_eligible")
-                        and inventory.provenance["handoff_eligible"]):
-                    a.error("DIM preview requires the same fresh Bungie capture and the preview flag at ranking time.")
-                dim_handoff.enrich(d,snapshot,inventory.sockets,push_only=True)
-                # Ambiguous matrix cards can still render as manual setups.
-                for b in d["builds"]:
-                    if b.get("weapon_matrix_id") and dim_handoff.gear_count(b["dim_import"]["payload"])<8:
-                        del b["dim_import"]
-                validate(d)
         if args.dim_source or args.vault_source:
             from inventory import input_data
             snapshot=input_data(args.dim_source or args.vault_source)
-        if args.dim_source:
-            live=weapon_perks.read_profile_sockets(args.weapon_sockets) if args.weapon_sockets else None
-            dim_handoff.enrich(d,snapshot,live,push_only=True)
-            validate(d)
-            payloads=[b.get("dim_import",{}).get("payload") for b in d["builds"]]
-            ready=sum(p is not None for p in payloads)
-            partial=sum(p is not None and dim_handoff.gear_count(p)<8 for p in payloads)
-            print(f"DIM previews: {ready}/{len(d['builds'])}, including {partial} with partial gear.",file=sys.stderr)
+        if args.dim_source or args.vault_source:
+            d["private_inventory"]=True
         if d.get("vault_review") is not None:
             vault_snapshot=input_data(args.vault_source) if args.dim_source and args.vault_source else snapshot
             if vault_snapshot is not None:visuals=vault_display.section_views(d,vault_snapshot)

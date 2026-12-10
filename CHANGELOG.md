@@ -1,5 +1,10 @@
 # Changelog
 
+## v43 follow-up · manual builds
+
+- Removed web and downloadable report handoff buttons and payloads. Build details and weapon choices remain; select a rolled setup directly in Private Crucible.
+- Retired the app’s DIM-dependent round tracking routes. Read-only Bungie inventory and report links stay available. Legacy exports can still be read locally; the app never needs DIM to render.
+
 ## v43 · direct Bungie inventory
 
 - Added a read-only Bungie snapshot download to the existing private Buildcraft Site.

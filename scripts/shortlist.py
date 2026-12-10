@@ -621,10 +621,7 @@ def main(argv=None):
     aa.add_argument("--require-super",default="",help="Exact Super name; use with one explicit --subclass.")
     aa.add_argument("--require-grenade",default="",help="Exact grenade name for comparing a specific legal setup; use one --subclass.")
     aa.add_argument("--weapon-matrix",action="store_true",help="Rank a bounded three-slot picker for each confirmed default/ready route.")
-    aa.add_argument("--bungie-dim-preview", action="store_true",
-                    help="Allow Bungie-verified perk changes for a matching optional DIM preview.")
     aa.add_argument("--bungie-items",type=pathlib.Path,help="Offline English item Manifest JSON for a Buildcraft Bungie snapshot.")
-    aa.add_argument("--weapon-sockets",type=pathlib.Path,help="Optional matching Bungie weapon socket snapshot. Pass the same input at render time.")
     aa.add_argument("--require-exotic",default="",help="Exact exported Exotic armor name; must be in every returned armor set.")
     aa.add_argument("--mod-energy",choices=("target","current"),default="target",help="Full attainable mod energy target, or current sockets only.")
     aa.add_argument("--top",type=int,choices=range(1,9),default=2,metavar="1..8")
@@ -643,13 +640,6 @@ def main(argv=None):
         manifest_sets(args.manifest_sets,args.manifest_perks)
         inventory=load_inventory(args.paths,args.bungie_items)
         data=inventory.rows
-        if inventory.provenance and args.weapon_sockets:
-            aa.error("A Bungie snapshot already contains its own socket data.")
-        if args.bungie_dim_preview and not inventory.provenance:
-            aa.error("--bungie-dim-preview requires a Bungie snapshot.")
-        live=weapon_perks.read_profile_sockets(args.weapon_sockets) if args.weapon_sockets else (
-            inventory.sockets if args.bungie_dim_preview else {}
-        )
     except (OSError,ValueError,zipfile.BadZipFile,UnicodeError,RuntimeError,TypeError,AttributeError) as exc:aa.error(str(exc))
     counts=collections.Counter(r.get("Equippable") for r in data.get("armor",[]) if r.get("Equippable") in CLASSES and armor_slot(r))
     cls=args.cls or (max(CLASSES,key=lambda c:counts[c]) if counts else None)
@@ -670,18 +660,7 @@ def main(argv=None):
         aa.error("An --unlocked-fragment value is not valid for the selected class/subclass catalog.")
     armor=[item(r,"armor",armor_slot(r)) for r in data.get("armor",[]) if r.get("Equippable")==cls and armor_slot(r)]
     weapons=[item(r,"weapon",r["Category"]) for r in data.get("weapon",[]) if r.get("Category") in WEAPON_SLOTS and (r.get("Ammo") or "").lower() in ("primary","special","heavy") and (r.get("Type") or "").casefold() not in {t.casefold() for t in args.avoid_type}]
-    perk_snapshots={}
-    if live:
-        id_counts=collections.Counter(vault_review.ref(r) for r in data.get("weapon",[]))
-        fingerprint_counts=collections.Counter(
-            reader_label(row,"weapon",row.get("Category")) for row in data.get("weapon",[])
-        )
-        for raw in data.get("weapon",[]):
-            iid=vault_review.ref(raw)
-            label=reader_label(raw,"weapon",raw.get("Category"))
-            if (iid in live and id_counts[iid]==1 and str(raw.get("Hash"))==live[iid][0]
-                and fingerprint_counts[label]==1 and raw.get("Category") in WEAPON_SLOTS):
-                perk_snapshots[label]=live[iid][1]
+    perk_snapshots=None  # Browser reports use currently selected perks.
     armor,weapons,exotic_policy=exotic_pool.merge(armor,weapons,cls,args.exclude_exotic,not args.owned_exotics_only,args.avoid_type)
     for w in weapons:
         if w["exotic"] and "exotic_effects" not in w:exotic_weapon_fit.annotate(w)
@@ -689,7 +668,7 @@ def main(argv=None):
     export_weapons=exotic_pool.confirmed_only(weapons)
     report={"inventory_counts":{k:len(data.get(k,[])) for k in ("armor","weapon","ghost")},"rankable_counts":{"armor_for_class":len(armor),"weapons":len(weapons)},"armor_by_class":dict(counts),"class":cls,"mode":args.mode,"ammo_availability_assumption":args.ammo,"distance":args.distance,"armor_perk_coverage":{"source":SET_SOURCE,"catalog_set_count":len(SET_RULES),"catalog_perk_count":sum(len(a) for a in SET_RULES.values()),"recognized_family_counts":dict(collections.Counter(i["set_candidate"] for i in armor if i["set_candidate"])),"unresolved_legendary_pieces":sum(not i["exotic"] and not i["set_candidate"] for i in armor),"owned_set_review":{k:SET_RULES[k] for k in sorted({i["set_candidate"] for i in armor if i["set_candidate"]})}},"equipped_armor":[i for i in armor if i["equipped"]],"equipped_weapon_candidates_all_classes":[{k:v for k,v in i.items() if k!="perks"} for i in weapons if i["equipped"]],"warnings":["Mode-specific heuristic ranks with scoped benchmark estimates; no claim of measured damage for the actual loadout.","Set candidates and selectable perk combinations need confirmation. DIM cannot prove subclass or mod unlocks.","Power is a soft preference only when --min-power is provided."],"groups":[]}
     if inventory.provenance:
-        report["inventory_source"]={**inventory.provenance, "dim_preview":args.bungie_dim_preview}
+        report["inventory_source"]=inventory.provenance
         report["warnings"][1]="Set candidates and subclass or mod unlocks need confirmation."
         report["warnings"].extend(inventory.provenance["notes"])
     report["exotic_access"]=exotic_policy

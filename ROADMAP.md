@@ -1,6 +1,6 @@
 # Destiny Buildcraft roadmap
 
-Buildcraft is one app. Bungie is the primary inventory source; DIM export and loadout handoff remain optional. GitHub holds code and synthetic fixtures, never account captures or reports.
+Buildcraft is one app. Bungie is the primary inventory source; Legacy DIM exports remain an offline input only. The app has no DIM handoff. GitHub holds code and synthetic fixtures, never account captures or reports.
 
 ## v43: Direct inventory (merged in PR #1)
 
@@ -16,7 +16,7 @@ First ship a read-only vertical slice: choose a class and mode, tap **Refresh an
 
 ## v45: Native loadout application
 
-Preview exact moves and equips, ask for explicit confirmation, then verify what Bungie applied. Report anything unavailable or unverified rather than quietly skipping it. Begin with gear only; expand to subclass, Artifact and perk settings only if independently verified. Keep DIM as a fallback. Use mocks for automated tests.
+Preview exact moves and equips, ask for explicit confirmation, then verify what Bungie applied. Report anything unavailable or unverified rather than quietly skipping it. Begin with gear only; expand to subclass, Artifact and perk settings only if independently verified. Keep manual setup as a fallback. Use mocks for automated tests.
 
 ## v46: Integrated vault review
 
