@@ -1,5 +1,10 @@
 # Changelog
 
+## All-subclass ranking performance
+- Reuse the current version of the public Bungie item Manifest between refreshes on a warm ranker. Never keep player inventory in the cache.
+- Reuse equivalent Fragment scoring and per-piece armor scores, without changing the evaluation rules, candidate pool, or the 80-second rank limit.
+
+
 ## Fresh reports across all subclasses
 - Rank all six subclasses for the selected class and mode from one private Bungie capture.
 - Give Bungie artwork more time to arrive, show when none loaded, and add a public non-sensitive ranker capability check.
