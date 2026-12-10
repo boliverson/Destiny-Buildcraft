@@ -20,6 +20,7 @@ python3 -m unittest discover -s tests
 (cd round-tracker && npm test)
 node hosting/test-reports.mjs
 node hosting/test-refresh.mjs
+node hosting/test-equip-preview.mjs
 ```
 
 Use synthetic fixtures while developing. Keep real DIM exports, generated personal reports, loadout links, login details, OAuth secrets, and personal Site deployments out of Git.
