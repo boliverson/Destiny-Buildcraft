@@ -1,0 +1,179 @@
+"""Turn a fresh Bungie capture into manual build cards without another ranking engine."""
+import argparse
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import build_choices
+from inventory import load_inventory
+from manifest_stream import selected_items
+import pvp_fit
+import render_report as report
+import shortlist
+import vault_build_guard
+
+CLASSES = ("Hunter", "Titan", "Warlock")
+SUBS = ("Solar", "Arc", "Void", "Stasis", "Strand", "Prismatic")
+MODES = ("pve", "pvp", "both")
+
+WEAPON_SLOTS = {"KineticSlot": "Kinetic", "Energy": "Energy", "Power": "Heavy"}
+ARMOR_SLOTS = {"Helmet": "Helmet", "Gauntlets": "Arms", "Chest Armor": "Chest", "Leg Armor": "Legs", "Class Item": "Class item"}
+PRIORITIES = {"survival": "Health and Class", "dps": "Weapons and Super",
+              "orbs": "Grenade and Class", "duels": "Weapons and Health",
+              "control": "Grenade and Class", "mobility": "Class and Weapons"}
+
+
+def recipe(group, candidate, player, variant=None, role="performance"):
+    route, armor, weapons = (candidate[k] for k in ("route", "armor", "weapons"))
+    guns, pieces = weapons["pieces"], armor["pieces"]
+    if len(guns) != 3 or len(pieces) != 5:
+        raise ValueError("Incomplete eight-slot recommendation.")
+    mode, subclass, focus = (group[k] for k in ("mode", "subclass", "focus"))
+    focus_label = report.FOCUSES[mode][(shortlist.PVP if mode == "PvP" else shortlist.FOCUSES).index(focus)]
+    aspects = [a["name"] for a in route["aspects"]]
+    name = f"{subclass} {focus_label.lower()} · {guns[-1 if focus == 'dps' else 0]['name']}"
+    if variant:
+        name = variant
+    armor_text = "; ".join(f"{ARMOR_SLOTS[p['slot']]}: {p['name']}" for p in pieces)
+    weapon_text = "; ".join(f"{WEAPON_SLOTS[p['slot']]}: {p['name']}" for p in guns)
+    setup = f"{route['super']['name']}; {route['grenade']}. Aspects: {' + '.join(aspects)}."
+    tree = report.CATALOG["classes"][player][subclass]
+    requirement = route.get("class_ability_requirement", "")
+    abilities = [x["name"] if isinstance(x,dict) else x for x in tree["class_abilities"]]
+    melees = [x["name"] if isinstance(x,dict) else x for x in tree["melees"]]
+    if requirement:
+        setup += " " + requirement
+    elif abilities:
+        setup += " Suggested class ability: " + abilities[0] + "."
+    if melees:
+        named = next((x for x in melees if x in " ".join(a["fit"] for a in route["aspects"] if a.get("fit"))),melees[0])
+        setup += " Suggested melee: " + named + "."
+    tradeoff = "Estimated scenario fit, not measured DPS or match performance."
+    missing = [p["name"] for p in [*guns, *pieces] if p["availability"] != "exported"]
+    if missing:
+        tradeoff += " Check Collections or ownership for " + ", ".join(missing) + "."
+    b = dict(name=name[:110], mode=mode, subclass=subclass, focus=focus_label, setup=setup, armor=armor_text, weapons=weapon_text,
+             armor_copies=[p["identify"] for p in pieces], weapon_copies=[p["identify"] for p in guns],
+             recommendation_role=role, tradeoff=tradeoff,
+             mods=f"Prioritize {PRIORITIES[focus]}. Unmodded base stats are not verified.",
+             armor_sets=armor["armor_sets"], armor_mods=route["armor_mods"],
+             subclass_fit={"class":player, "super":route["super"]["name"], "grenade":route["grenade"],
+                           "aspects":aspects, "fragment_slots":route["fragment_slots"],
+                           "fragments":[{"name":f["name"],"effect":f["effect"]} for f in route["fragments"]],
+                           "why":(" ".join(a["fit"] for a in route["aspects"] if a.get("fit"))[:580]
+                                  or "Use the listed Aspects for the stated goal."),
+                           "swap_note":"Recheck triggers if you change a Fragment.",
+                           "availability":"Check subclass, ability and Fragment unlocks in Destiny."})
+    if variant:
+        b["variant"] = variant
+    if mode == "PvP":
+        fit = group["pvp_fit"]
+        b["pvp_map"] = fit["map_fit"]
+        b["pvp_why"] = pvp_fit.reason(focus, fit["distance"], guns, None)
+        b["situations"] = [fit["map_fit"]]
+        b["rotation"] = b["pvp_why"]
+        b["artifact"] = {"status":"unknown","picks":[],"fallback":"No Artifact effect assumed in PvP."}
+    else:
+        b["rotation"] = {
+            "survival": f"Use {route['grenade']} from cover. Trigger the listed protection before crossing open ground.",
+            "dps": f"Use {route['super']['name']} if it can reach the target. Use {guns[-1]['name']} in the damage window when ammo and range allow.",
+            "orbs": "Use the listed Siphon on matching rapid kills. If using Reaper, cast your class ability then land a weapon kill.",
+        }[focus]
+        opts = route.get("artifact_options", [])
+        b["artifact"] = ({"name":opts[0]["name"],"status":"conditional","picks":opts[0]["picks"],
+                          "fallback":"Verify the Artifact and unlocks. Use the same core setup if a pick is unavailable."}
+                         if opts and len(opts[0]["picks"]) == 7 else
+                         {"status":"unknown","picks":[],"fallback":"No verified Artifact allocation. Use the gear and subclass loop without it."})
+    return b
+
+
+def fingerprint(row):
+    return tuple(p["identify"] for kind in ("armor", "weapons") for p in row[kind]["pieces"])
+
+
+def card_set(group, player, family):
+    rec = group["recommendations"]
+    best = rec.get("performance")
+    if not best:
+        return []
+    main = recipe(group, best, player)
+    mat = group.get("weapon_matrix") or {}
+    routes = mat.get("routes", [])
+    replacements = bool(mat.get("owned_replacement"))
+    if len(routes) >= 2 and fingerprint(routes[-1 if replacements else 0]) == fingerprint(best):
+        cards = []
+        if replacements:
+            main = recipe(group, routes[0], player, role="ready")
+            old, new = next((a,b) for a,b in zip(best["weapons"]["pieces"], routes[0]["weapons"]["pieces"])
+                            if a["availability"] != "exported")
+            main["matrix_replacement_note"] = (f"{old['name']} was not in the snapshot. "
+                f"{new['name']} fills the same slot but does not reproduce the Exotic effect.")
+        for i, row in enumerate(routes):
+            planned = replacements and i == len(routes)-1
+            card = (main if i == 0 else recipe(group,row,player,
+                main["name"][:63]+f" · {'Collections' if planned else 'Weapon mix '+str(i)}",
+                "performance" if planned else "variety"))
+            card.update(weapon_matrix_id=family, choice_label="Default weapons" if i == 0 else f"Weapon mix {i}",
+                        choice_summary="Checked weapons for this setup.",
+                        matrix_weapon_notes={p["slot"]:p["type"] for p in row["weapons"]["pieces"]})
+            if i == 0:
+                card["weapon_matrix_default"] = True
+            if planned:
+                card["weapon_matrix_planned"] = True
+            cards.append(card)
+        # A bad option must not discard the legal main build.
+        try:
+            build_choices.validate(cards)
+        except ValueError:
+            cards = [recipe(group, best, player)]
+    else:
+        cards = [main]
+    already = {(tuple(c["armor_copies"]),tuple(c["weapon_copies"])) for c in cards}
+    if ready := rec.get("ready"):
+        if any(p["availability"] != "exported" for k in ("armor","weapons") for p in best[k]["pieces"]):
+            if tuple(tuple(p["identify"] for p in ready[k]["pieces"]) for k in ("armor","weapons")) not in already:
+                cards.append(recipe(group,ready,player,main["name"][:64]+" · Confirmed gear","ready"))
+    return cards
+
+
+def generate(capture, player, subclass, mode, *, fixture_items=None):
+    if player not in CLASSES or subclass not in SUBS or mode not in MODES:
+        raise ValueError("Choose a class, subclass, and mode.")
+    inv = load_inventory([capture], fixture_items, public_items_reader=selected_items)
+    if not inv.provenance.get("handoff_eligible") and fixture_items is None:
+        raise ValueError("Refresh the Bungie capture first.")
+    ranked = shortlist.rank([str(capture),"--class",player,"--subclass",subclass,"--mode",mode,
+                             "--weapon-matrix","--owned-exotics-only"], inventory_override=inv)
+    cards = [card for i,g in enumerate(ranked["groups"]) for card in card_set(g,player,f"v44-{i}")]
+    if not cards:
+        raise ValueError("No complete build could be ranked for this inventory.")
+    captured = inv.provenance["captured_at"]
+    counts = ranked["inventory_counts"]
+    d = {"title":f"{subclass} {player} · Fresh Bungie builds",
+         "summary":f"Ranked {counts['weapon']} weapon copies and {counts['armor']} armor pieces from the current Bungie capture. These are estimated fits, not play-tested winners.",
+         "start_here":"Choose weapons and review Build details. Equip manually in Destiny. Only Exotics found in this capture are considered.",
+         "builds":cards, "private_inventory":True, "inventory_source":inv.provenance,
+         "vault_review":{"items":[], "scope":"Read-only Bungie review. Exact copies used by these builds are held. No clear recommendations."}}
+    guard = vault_build_guard.build_guard(d,inv.rows)
+    if not guard.complete:
+        d["vault_review"]["scope"] += " Some exact matches could not be verified; keep all uncertain copies."
+    report.validate(d)
+    with TemporaryDirectory() as folder:
+        path = Path(folder)/"report.html"
+        report.html_report(d,path,protection=guard,hosted=True)
+        return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
+                "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text()}
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture",type=Path)
+    parser.add_argument("player",choices=CLASSES)
+    parser.add_argument("subclass",choices=SUBS)
+    parser.add_argument("mode",choices=MODES)
+    args=parser.parse_args()
+    sys.stdout.write(json.dumps(generate(args.capture,args.player,args.subclass,args.mode),separators=(",",":")))

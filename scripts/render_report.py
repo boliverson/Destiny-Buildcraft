@@ -511,7 +511,7 @@ document.addEventListener('buildcraft:view-setup',event=>{
   const group=choiceGroups.find(f=>f.cards.includes(target));
   if(group)group.selected=id;
   filter();
-  history.replaceState(null,'','#'+id);
+  try{history.replaceState(null,'','#'+id)}catch{}
   target.scrollIntoView({block:'start'});
   target.tabIndex=-1;
   target.focus({preventScroll:true});

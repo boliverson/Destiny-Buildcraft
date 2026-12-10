@@ -8,7 +8,7 @@ Bungie capture feeds the existing Python ranker and renderer. Full reports still
 
 ## v44: Refresh and generate inside Buildcraft
 
-First ship a read-only vertical slice: choose a class and mode, tap **Refresh and build**, read the current Bungie inventory, and see newly ranked cards and a capture time without downloading a file. Start the first device test with Hunter and Void, PvE and PvP. Keep the existing ranking engine as the reference and expand to all subclasses, reports, and inventory changes after parity and performance checks.
+The feature branch now has a read-only vertical slice (see [v44 setup](references/v44-refresh.md)): choose a class and mode, tap **Refresh and build**, read the current Bungie inventory, and see newly ranked cards and a capture time without downloading a file. Start the first device test with Hunter and Void, PvE and PvP. Keep the existing ranking engine as the reference then verify the additional class/subclass choices, in-report interaction and deeper inventory comparisons after runtime parity and device checks.
 
 - Benchmark the existing Python engine and pinned public Manifest on a realistic synthetic vault before selecting a runtime. Do not port the ranker wholesale or assume it fits the Site Worker.
 - Reuse the Site's signed-in connection. If a separate private ranking runtime is needed, keep it behind Buildcraft; don't send Bungie OAuth credentials to it. Don't log captures, exact item IDs, or reports.

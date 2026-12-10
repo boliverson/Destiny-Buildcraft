@@ -87,7 +87,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def load_inventory(paths, local_items=None):
+def load_inventory(paths, local_items=None, *, public_items_reader=None):
     if len(paths) != 1 or paths[0].suffix.lower() != ".json":
         if local_items:
             raise ValueError("--bungie-items requires one Bungie inventory JSON.")
@@ -106,7 +106,8 @@ def load_inventory(paths, local_items=None):
         # Only the public content path goes over the network. Never transmit
         # the inventory, an instance ID, a cookie, or a credential.
         with build_opener(NoRedirect()).open("https://www.bungie.net" + item_path, timeout=60) as src:
-            items = read_json(src, 250 * 1024 * 1024)
+            items = (public_items_reader(src, snapshot) if public_items_reader is not None
+                     else read_json(src, 250 * 1024 * 1024))
     result = normalize_bungie(snapshot, items, local_manifest=bool(local_items))
     result.provenance["snapshot_digest"] = hashlib.sha256(
         json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode()
@@ -256,9 +257,9 @@ def normalize_bungie(snapshot, items, *, local_manifest=False, now=None):
              "Vault Clear decisions are withheld for Bungie snapshots. DIM tags, notes and loadout membership are unavailable.",
              "Instance weapon stats can differ from in-game values. Subclass, Artifact and mod unlocks still need confirmation."]
     if stale:
-        notes.append("Snapshot is over 24 hours old. Exact DIM handoff is disabled until you fetch a fresh inventory.")
+        notes.append("Snapshot is over 24 hours old. Refresh before relying on current gear locations.")
     if local_manifest:
-        notes.append("Local item Manifest version is unverified. Perk overrides and DIM handoff are disabled.")
+        notes.append("Local item Manifest version is unverified. Treat setup details as provisional.")
     notes.extend(f"{count} affected entries: {reason}." for reason, count in sorted(warnings.items()))
     return Inventory(rows, live, {"source": "Bungie", "captured_at": captured.isoformat(),
                                   "manifest_version": version, "handoff_eligible": not stale and not local_manifest,
