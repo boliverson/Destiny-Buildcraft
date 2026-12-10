@@ -18,7 +18,7 @@ const inject=(marker,change)=>{
  if(report.split(marker).length!==2)throw new Error('Unexpected report structure: '+marker);
  report=report.replace(marker,change);
 };
-inject("style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri","style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri");
+inject("style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri","style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src blob:; base-uri");
 inject('</head>','<link rel="stylesheet" href="/round-style.css"></head>');
 inject('</body>','<script src="/buildcraft-inventory.js" type="module"></script></body>');
 // The old tracker modules are still unit-tested for reuse, but the app router does not expose them.
@@ -29,5 +29,6 @@ const packed=modules.map(s=>s.replace(/^import .*from "\.\/.*";\s*$/gm,'').repla
 const payload='const reportGzip='+JSON.stringify(gzipSync(report,{level:9}).toString('base64'))+';\n';
 await mkdir(resolve(output,'server'),{recursive:true});
 await mkdir(resolve(output,'.openai'),{recursive:true});
-await writeFile(resolve(output,'server/index.js'),packed+'\n'+payload+await readFile(new URL('./entry.js',import.meta.url),'utf8'));
+const refresh=await readFile(new URL('./refresh.js',import.meta.url),'utf8');
+await writeFile(resolve(output,'server/index.js'),packed+'\n'+refresh+'\n'+payload+await readFile(new URL('./entry.js',import.meta.url),'utf8'));
 await writeFile(resolve(output,'.openai/hosting.json'),JSON.stringify(manifest,null,2)+'\n');

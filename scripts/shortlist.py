@@ -588,7 +588,7 @@ def automatic_vault_usage(report,data):
         pair("PvE Solar Well + 1K variant",seed.get("candidate"))
     return usage
 
-def main(argv=None):
+def rank(argv=None, *, inventory_override=None):
     aa=argparse.ArgumentParser(description=__doc__)
     aa.add_argument("paths",nargs="+",type=pathlib.Path)
     aa.add_argument("--class",dest="cls",choices=CLASSES)
@@ -638,7 +638,7 @@ def main(argv=None):
     if args.focus!="all" and args.focus not in domain:aa.error("Focus is not available in this mode.")
     try:
         manifest_sets(args.manifest_sets,args.manifest_perks)
-        inventory=load_inventory(args.paths,args.bungie_items)
+        inventory=inventory_override if inventory_override is not None else load_inventory(args.paths,args.bungie_items)
         data=inventory.rows
     except (OSError,ValueError,zipfile.BadZipFile,UnicodeError,RuntimeError,TypeError,AttributeError) as exc:aa.error(str(exc))
     counts=collections.Counter(r.get("Equippable") for r in data.get("armor",[]) if r.get("Equippable") in CLASSES and armor_slot(r))
@@ -893,6 +893,9 @@ def main(argv=None):
             report["vault_review"].update(count=0,items=[],compare_groups=[],scope=(
                 "Bungie inventory review. Clear decisions are withheld because DIM protection metadata is unavailable."
             ))
-    print(json.dumps(report,indent=2,ensure_ascii=False))
+    return report
+
+def main(argv=None):
+    print(json.dumps(rank(argv),indent=2,ensure_ascii=False))
 
 if __name__=="__main__":main()

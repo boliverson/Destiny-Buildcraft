@@ -1,0 +1,131 @@
+// The ranker receives inventory data, never the Bungie token, cookie, or Site user ID.
+const refreshPanel=`
+<section id="buildcraft-refresh" aria-labelledby="refresh-heading">
+ <h2 id="refresh-heading">Refresh and build</h2>
+ <p>Rank your current Bungie inventory here. No files to move and no gear changes.</p>
+ <div class="refresh-options">
+  <label>Class <select id="refresh-class"><option>Hunter</option><option>Titan</option><option>Warlock</option></select></label>
+  <label>Subclass <select id="refresh-subclass"><option>Solar</option><option>Arc</option><option selected>Void</option><option>Stasis</option><option>Strand</option><option>Prismatic</option></select></label>
+  <label>Mode <select id="refresh-mode"><option value="both">PvE and PvP</option><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>
+ </div>
+ <div class="refresh-actions"><button type="button" id="refresh-run" disabled>Refresh and build</button>
+ <a href="/bungie/connect" id="refresh-connect" hidden>Connect Bungie</a></div>
+ <p id="refresh-status" role="status" aria-live="polite"></p>
+ <p id="refresh-freshness" hidden></p>
+ <iframe id="refresh-report" title="Fresh private builds" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+ <noscript><p>Enable JavaScript to update builds here, or use the saved report below.</p></noscript>
+</section>`;
+const refreshStyles=`
+#buildcraft-refresh{background:var(--paper);border:1px solid var(--line);padding:1rem;border-radius:.85rem;margin:1rem 0}
+#buildcraft-refresh h2{margin:0}#buildcraft-refresh p{margin:.45rem 0}
+.refresh-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.7rem}
+.refresh-options label{display:flex;flex-direction:column}
+.refresh-actions{display:flex;gap:.75rem;align-items:center;margin:.65rem 0;flex-wrap:wrap}
+#refresh-report{width:100%;height:72vh;min-height:24rem;border:1px solid var(--line);border-radius:.65rem}
+#refresh-freshness{font-size:.9rem}
+`;
+const refreshClient=String.raw`
+const by=id=>document.getElementById('refresh-'+id);
+const run=by('run'),status=by('status'),frame=by('report'),fresh=by('freshness'),connect=by('connect');
+if(run&&status&&frame&&fresh&&connect){
+  run.disabled=false;
+  let previous,url;
+  run.addEventListener('click',async()=>{
+    if(run.disabled)return;
+    run.disabled=true;
+    connect.hidden=true;
+    status.textContent='Reading Bungie inventory and ranking builds…';
+    if(previous)fresh.textContent=previous.display+' · Updating';
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),115000);
+    try{
+      const choices={playerClass:by('class').value,subclass:by('subclass').value,mode:by('mode').value};
+      const response=await fetch('/api/refresh-builds',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(choices),cache:'no-store',signal:controller.signal});
+      if(!response.ok){
+        if(response.status===401)connect.hidden=false;
+        let msg='Could not refresh builds right now.';
+        try{const body=await response.json();if(typeof body.error==='string')msg=body.error}catch{}
+        throw new Error(msg);
+      }
+      const data=await response.json(), time=new Date(data.capturedAt);
+      if(!Number.isFinite(time.getTime())||typeof data.html!=='string')throw new Error('The ranker returned an incomplete report.');
+      const newUrl=URL.createObjectURL(new Blob([data.html],{type:'text/html'}));
+      const oldUrl=url;url=newUrl;frame.src=url;frame.hidden=false;
+      if(oldUrl)URL.revokeObjectURL(oldUrl);
+      let change='';
+      if(previous){
+        const w=data.weapons-previous.weapons,a=data.armor-previous.armor;
+        const signed=n=>n>0?'+'+n:String(n);
+        change=w||a?' · Change: '+signed(w)+' weapons, '+signed(a)+' armor':' · Inventory counts unchanged';
+      }
+      previous={...data,html:undefined,display:'Captured '+time.toLocaleString()+' · '+data.weapons+' weapons, '+data.armor+' armor'+change};
+      fresh.hidden=false;fresh.textContent=previous.display;
+      status.textContent=data.builds+' updated setups · '+data.subclass+' '+data.playerClass+'.';
+    }catch(error){
+      const why=error.name==='AbortError'?'Refresh timed out.':error.message;
+      status.textContent=why+(previous?' Showing the last successful refresh.':' Your saved report below is unchanged.');
+      if(previous)fresh.textContent=previous.display+' · Not refreshed';
+    }finally{clearTimeout(timeout);run.disabled=false;}
+  });
+}
+`;
+
+function rankerConfig(env){
+ const token=env.BUILDCRAFT_RANK_TOKEN;
+ if(typeof token!=='string'||token.length<32||!(/^[!-~]+$/.test(token)))return null;
+ try{
+  const origin=new URL(env.BUILDCRAFT_RANK_ORIGIN);
+  return origin.protocol==='https:'&&!origin.username&&!origin.password&&origin.pathname==='/'&&!origin.search&&!origin.hash
+    ? {url:new URL('/v44/rank',origin),token}:null;
+ }catch{return null}
+}
+async function cappedRead(body,max){
+ if(!body)throw new Error('Missing response body');
+ const stream=body.getReader();let n=0;const chunks=[];
+ try{
+  for(;;){const {done,value}=await stream.read();if(done)break;n+=value.byteLength;
+    if(n>max){await stream.cancel();throw new Error('Response too large')}
+    chunks.push(value);}
+ }finally{stream.releaseLock()}
+ const out=new Uint8Array(n);let offset=0;
+ for(const c of chunks){out.set(c,offset);offset+=c.byteLength;}
+ return out;
+}
+async function refreshBuilds(req,env,worker,fetchRank=fetch){
+ const err=(error,status)=>reply({error},'application/json',status);
+ if(req.method!=='POST')return err('Use Refresh and build.',405);
+ if(req.headers.get('origin')!==new URL(req.url).origin)return err('Refresh from the private Buildcraft page.',403);
+ const config=rankerConfig(env);
+ if(!config)return err('In-app ranking is not connected yet. Your saved report is still available.',503);
+ if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return err('Choose a class, subclass and mode.',415);
+ let options;
+ try{options=JSON.parse(new TextDecoder().decode(await cappedRead(req.body,2048)))}catch{return err('Choose a class, subclass and mode.',400)}
+ const {playerClass,subclass,mode}=options||{};
+ if(!['Hunter','Titan','Warlock'].includes(playerClass)||!['Solar','Arc','Void','Stasis','Strand','Prismatic'].includes(subclass)||!['pve','pvp','both'].includes(mode))
+  return err('Choose a class, subclass and mode.',400);
+ const snapshotReq=new Request(new URL('/api/inventory-snapshot',req.url),{headers:{
+  'oai-authenticated-user-id':req.headers.get('oai-authenticated-user-id')||'','cookie':req.headers.get('cookie')||''
+ }});
+ const snapshot=await worker.fetch(snapshotReq,env);
+ if(snapshot.status===401)return err('Reconnect Bungie to refresh your inventory.',401);
+ if(!snapshot.ok)return err('Bungie inventory is unavailable. Try again without replacing the saved report.',502);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),95000);
+ try{
+  const capture=await cappedRead(snapshot.body,12*1024*1024);
+  const remote=await fetchRank(config.url,{method:'POST',redirect:'error',signal:controller.signal,
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.token,'X-Buildcraft-Class':playerClass,
+    'X-Buildcraft-Subclass':subclass,'X-Buildcraft-Mode':mode},body:capture});
+  if(remote.status===504)return err('Ranking timed out. Try again shortly.',504);
+  if(remote.status===503)return err('The ranker is busy. Try again shortly.',503);
+  if(!remote.ok)return err('Could not generate builds from this capture.',502);
+  const data=JSON.parse(new TextDecoder().decode(await cappedRead(remote.body,6*1024*1024)));
+  const age=Date.now()-Date.parse(data?.capturedAt);
+  if(!data||!Number.isFinite(age)||age < -300000||age>900000||typeof data.html!=='string'||!data.html.startsWith('<!doctype html>')
+    || data.playerClass!==playerClass||data.subclass!==subclass||data.mode!==mode
+    || ![data.weapons,data.armor,data.builds].every(n=>Number.isSafeInteger(n)&&n>=0)||data.builds===0)
+   return err('The ranker returned an incomplete report.',502);
+  const {capturedAt,weapons,armor,builds,html}=data;
+  return reply({capturedAt,weapons,armor,builds,html,playerClass,subclass,mode},'application/json',200);
+ }catch{return err(controller.signal.aborted?'Ranking timed out. Try again shortly.':'Could not complete the refresh. Try again shortly.',controller.signal.aborted?504:502)}
+ finally{clearTimeout(timer)}
+}

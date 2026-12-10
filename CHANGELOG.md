@@ -1,5 +1,11 @@
 # Changelog
 
+## v44 · in-app refresh candidate
+
+- Added owner-only, read-only Bungie refresh, class/subclass/mode selection, and an in-page manual build report using the existing ranker.
+- Show capture time and count changes; retain the previous successful result if refresh fails. The saved report still works without a configured ranking service.
+- Added a private Python ranker and streaming public Manifest reader. Live integration requires private HTTPS hosting and device verification.
+
 ## v43 follow-up · manual builds
 
 - Removed web and downloadable report handoff buttons and payloads. Build details and weapon choices remain; select a rolled setup directly in Private Crucible.

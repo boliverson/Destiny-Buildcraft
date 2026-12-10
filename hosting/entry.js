@@ -17,7 +17,7 @@ const inventory='<details id="live-inventory"><summary>Read vault inventory (opt
 const reportHeaders={...headers,
  "Content-Type":"text/html; charset=utf-8",
  "X-Robots-Tag":"noindex, nofollow",
- "Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"};
+ "Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src blob:; base-uri 'none'; form-action 'none'"};
 let cachedReport;
 async function reportMarkup(){
  if(!cachedReport){
@@ -27,16 +27,23 @@ async function reportMarkup(){
  }
  return cachedReport;
 }
+function withRefresh(page,env){
+ if(!rankerConfig(env))return page;
+ return page.replace('<section class="start">',refreshPanel+'<section class="start">')
+  .replace('</body>','<script src="/buildcraft-refresh.js" type="module"></script></body>');
+}
 export default {async fetch(req,env){
  const path=new URL(req.url).pathname;
  // Trust this identity header only behind the private ChatGPT Sites gateway.
  if(!req.headers.get("oai-authenticated-user-id"))
    return reply({error:"Sign into your private Buildcraft Site first."},"application/json",401);
- if(path==="/round-style.css"&&req.method==="GET")return reply(styles,"text/css");
+ if(path==="/round-style.css"&&req.method==="GET")return reply(styles+refreshStyles,"text/css");
+ if(path==="/buildcraft-refresh.js"&&req.method==="GET")return reply(refreshClient,"text/javascript");
+ if(path==="/api/refresh-builds")return refreshBuilds(req,env,bungieWorker);
  if(path==="/buildcraft-inventory.js"&&req.method==="GET")return reply(js.replace('const $=s=>document.querySelector(s);','const $=s=>document.getElementById("vault-snapshot-"+s.slice(1));'),"text/javascript");
  if(path==="/crucible.js"||path.startsWith("/api/crucible/"))
    return reply({error:"Tracked gear actions are paused."},"application/json",410);
  if((path==="/"||path==="/bungie-builds")&&(req.method==="GET"||req.method==="HEAD"))
-   return new Response(req.method==="HEAD"?null:await reportMarkup(),{headers:reportHeaders});
+   return new Response(req.method==="HEAD"?null:withRefresh(await reportMarkup(),env),{headers:reportHeaders});
  return bungieWorker.fetch(req,env);
 }};

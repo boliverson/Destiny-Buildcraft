@@ -32,5 +32,14 @@ try{
  assert.equal((await req('/api/crucible/finish',true,'POST')).status,410);
  assert.equal((await req('/crucible.js')).status,410);
  assert.equal((await req('/api/status')).status,200);
+ const configured={BUILDCRAFT_RANK_ORIGIN:'https://ranker.example',BUILDCRAFT_RANK_TOKEN:'fixture-'.padEnd(40,'z')};
+ const setup=await w.fetch(new Request('https://fixture.chatgpt.site/',{headers:{'oai-authenticated-user-id':'fixture-owner'}}),configured);
+ assert.match(setup.headers.get('Content-Security-Policy'),/frame-src blob:/);
+ const configuredPage=await setup.text();
+ assert.match(configuredPage,/Refresh and build/);
+ assert.match(configuredPage,/sandbox="allow-scripts"/);
+ assert.doesNotMatch(configuredPage,/ranker\.example|fixture-zzzz/);
+ assert.doesNotMatch(await (await req('/')).text(),/refresh-heading/);
+ assert.equal((await req('/api/refresh-builds',false,'POST')).status,401);
  console.log('Manual report, saved report URL, owner gate, read-only inventory, and retired handoff routes passed.');
 }finally{await rm(dir,{recursive:true,force:true})}
