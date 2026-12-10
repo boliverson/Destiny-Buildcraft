@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_choices
 import dim_handoff
 import public_art
+from preview_recipes import preview_recipes
 from inventory import load_inventory
 from manifest_stream import selected_items
 import pvp_fit
@@ -150,11 +151,10 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
     definitions={}
     def read_definitions(source, snapshot):
         picked=selected_items(source,snapshot)
-        if include_art:
-            definitions.update(picked)
+        definitions.update(picked)
         return picked
     inv = load_inventory([capture], fixture_items, public_items_reader=read_definitions)
-    if include_art and fixture_items is not None:
+    if fixture_items is not None:
         definitions=json.loads(fixture_items.read_text())
     if not inv.provenance.get("handoff_eligible") and fixture_items is None:
         raise ValueError("Refresh the Bungie capture first.")
@@ -174,16 +174,17 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
     if not guard.complete:
         d["vault_review"]["scope"] += " Some exact matches could not be verified; keep all uncertain copies."
     report.validate(d)
-    art_by, images=None,{}
+    art_by, ids=dim_handoff.make_index(inv.rows)
+    images={}
+    preview = preview_recipes(sorted(cards, key=report.display_order), art_by, ids, definitions)
     if include_art and monotonic()-started<67:
-        art_by,_=dim_handoff.make_index(inv.rows)
         planned=public_art.requests_for(cards,art_by,definitions)
         images=art_fetch(planned)
     with TemporaryDirectory() as folder:
         path = Path(folder)/"report.html"
-        report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images)
+        report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images,preview_markers=True)
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
-                "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text()}
+                "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text(),"equipPreview":preview}
 
 
 if __name__ == "__main__":
