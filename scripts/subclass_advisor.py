@@ -156,20 +156,30 @@ def fragment_score(frag, sub, super_, focus, context):
     val = round(score+stat_bias, 2)
     return (val, {**frag, "effect": desc, "contribution": val}, out) if val > 0 else (0, None, set())
 
-def pick_fragments(pool, aspects, sub, super_, focus, seeded):
+def pick_fragments(pool, aspects, sub, super_, focus, seeded, *, score_cache=None):
     context = set(seeded)
     slots = sum(a["slots"] for a in aspects)
     available = [f for f in pool if f["name"] in FRAGMENTS or focus in PVP]
     used, weak_swap, contributions = [], None, 0
     for _ in range(slots):
-        offered = sorted((fragment_score(f, sub, super_, focus, context) for f in available),
+        # The fragment catalog and focus are fixed for this advice calculation.
+        # Only the current trigger set and Super element affect these scores.
+        trigger_context = frozenset(context)
+        def grade(f):
+            if score_cache is None:
+                return fragment_score(f, sub, super_, focus, trigger_context)
+            key = (f["name"], super_["element"] if f["name"] == "Facet of Purpose" else None, trigger_context)
+            if key not in score_cache:
+                score_cache[key] = fragment_score(f, sub, super_, focus, trigger_context)
+            return score_cache[key]
+        offered = sorted((grade(f) for f in available),
                          key=lambda v: (v[0], v[1]["name"] if v[1] else ""), reverse=True)
         if not offered or not offered[0][1]:
             break
         score, pick, out = offered[0]
         # The compared same-budget swap replaces only the final pick, so no later pick depends on it.
         weak_swap = {"replace": pick["name"], **offered[1][1]} if len(offered) > 1 and offered[1][1] else None
-        used.append(pick)
+        used.append(dict(pick) if score_cache is not None else pick)
         context.update(out)
         contributions += score
         available = [f for f in available if f["name"] != pick["name"]]
@@ -198,6 +208,7 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
     if exotic == "Phoenix Protocol": supers = [s for s in supers if s["name"] == build_evidence.WELL]
     if exotic == "Wormhusk Crown": cx.add("dodge_recovery")
     options = []
+    scores, fragment_sets = {}, {}
     for pair, super_, grenade in itertools.product(itertools.combinations(tree["aspects"], 2), supers, grenades):
         if exotic == "Omnioculus" and not pvp and "Trapper's Ambush" in names(tree["aspects"]) and "Trapper's Ambush" not in names(pair):
             continue
@@ -218,7 +229,11 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
         if exotic == "Renewal Grasps" and not pvp: context.add("frost")
         if exotic == "Cyrtarachne's Facade" and not pvp and grenade=="Grapple":context.add("woven")
         a_score, aspects = aspect_score(pair, focus, context)
-        f_score, picks, swap, active = pick_fragments(pool, pair, sub, super_, focus, context)
+        slots = sum(a["slots"] for a in pair)
+        fragment_key = (slots, super_["element"], frozenset(context))
+        if fragment_key not in fragment_sets:
+            fragment_sets[fragment_key] = pick_fragments(pool, pair, sub, super_, focus, context, score_cache=scores)
+        f_score, picks, swap, active = fragment_sets[fragment_key]
         # Suppress add-dependent choices for an add-free boss and close supers at ranged bosses.
         s_score = SUPER_DPS.get(super_["name"], 0) - (6 if distance == "ranged" and super_["name"] in SUPER_CLOSE else 0) if focus == "dps" else 0
         if exotic in ("Celestial Nighthawk", "Cuirass of the Falling Star") and focus == "dps": s_score += 7
@@ -231,7 +246,7 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
         if exotic==build_evidence.ASSEMBLER:
             extras["class_ability_requirement"]="Use Healing Rift for team sustain; Phoenix Dive does not satisfy the Rift trigger."
         options.append((score, f_score, {**extras,
-            "super": super_, "grenade": grenade, "aspects": aspects, "fragment_slots": sum(a["slots"] for a in pair),
+            "super": super_, "grenade": grenade, "aspects": aspects, "fragment_slots": slots,
             "fragments": picks, "alternate": swap, "fragment_score": round(f_score,2), "subclass_score": score,
             "fragment_availability": "limited to player-confirmed Fragment list" if allowed else "conditional: check Fragment unlocks",
             "other_ability_unlocks": "conditional: DIM does not confirm Aspects, Supers or ability unlocks",
@@ -251,10 +266,17 @@ def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_el
         encounter.add("fireteam" if focus == "dps" else "solo")
     if focus == "dps" and "add_heavy" not in encounter:
         encounter.add("no_adds")
+    # Only the Solar Warlock Well interaction uses the exotic weapon name,
+    # and there only the presence of One Thousand Voices can affect scoring.
+    names = [tuple(sorted(p["name"] for p in w["pieces"] if p.get("exotic")
+                          and p["name"].casefold() == build_evidence.KEY_WEAPON.casefold()))
+             if (cls, sub) == ("Warlock", "Solar") and focus not in PVP else ()
+             for w in weapon_pool]
+    unlocks = tuple(confirmed)
     for ai, a in enumerate(armor_pool):
         for wi, w in enumerate(weapon_pool):
             tags, ex = gear_data(a,w,focus,encounter,distance)
-            recipe = advise(cls,sub,focus,tags,ex,distance,super_element,tuple(confirmed),required_super,tuple(sorted(p["name"] for p in w["pieces"] if p.get("exotic"))),required_grenade)
+            recipe = advise(cls,sub,focus,tags,ex,distance,super_element,unlocks,required_super,names[wi],required_grenade)
             if recipe and (candidate_filter is None or candidate_filter(a,w,recipe)):
                 base = round((a["score"]-a_base)*.62+(w["score"]-w_base),2)
                 candidates.append({"armor_index":ai,"weapon_index":wi,"gear_score_relative":base,
