@@ -39,7 +39,10 @@ def app(secret, runner=run_rank):
             start(status,[("Content-Type","application/json"),("Cache-Control","no-store"),
                           ("X-Content-Type-Options","nosniff"),("Content-Length",str(len(body)))])
             return [body]
-        if (environ.get("PATH_INFO"),environ.get("REQUEST_METHOD")) != ("/v44/rank","POST"):
+        route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
+        if route == ("/healthz", "GET"):
+            return send("200 OK", {"service": "buildcraft-ranker", "allSubclasses": True, "gearArtDiagnostics": True})
+        if route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
         auth=environ.get("HTTP_AUTHORIZATION","").encode("utf-8")
         if not hmac.compare_digest(auth,("Bearer "+secret).encode()):
@@ -49,7 +52,7 @@ def app(secret, runner=run_rank):
         cls=environ.get("HTTP_X_BUILDCRAFT_CLASS")
         sub=environ.get("HTTP_X_BUILDCRAFT_SUBCLASS")
         mode=environ.get("HTTP_X_BUILDCRAFT_MODE")
-        if cls not in ("Hunter","Titan","Warlock") or sub not in ("Solar","Arc","Void","Stasis","Strand","Prismatic") or mode not in ("pve","pvp","both"):
+        if cls not in ("Hunter","Titan","Warlock") or sub not in ("Solar","Arc","Void","Stasis","Strand","Prismatic","all") or mode not in ("pve","pvp","both"):
             return send("400 Bad Request",{"error":"Choose a class, subclass and mode."})
         length=environ.get("CONTENT_LENGTH","")
         n=int(length) if length.isascii() and length.isdigit() and len(length)<10 else -1
