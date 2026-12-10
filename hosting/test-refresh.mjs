@@ -39,7 +39,7 @@ assert.equal(success.status,200);assert.equal(success.headers.get('Cache-Control
 assert.deepEqual(await success.json(),data);
 assert.equal((await run(req(),env,worker,async()=>Response.json({...data,mode:'pvp'}))).status,502);
 assert.equal((await run(req(),env,worker,async()=>Response.json({...data,capturedAt:'2000-01-01'}))).status,502);
-assert.equal((await run(req(),env,worker,async()=>new Response(null,{status:504}))).status,504);
+assert.equal((await run(req(),env,worker,async()=>new Response(null,{status:504,headers:{'X-Buildcraft-Ranker':'1'}}))).status,504);
 const all=await run(req(site,{...pick,subclass:'all'}),env,worker,async (_,opt)=>{
  assert.equal(opt.headers['X-Buildcraft-Subclass'],'all');
  return Response.json({...data,subclass:'all',subclasses:['Void','Arc','Unknown'],gearArt:{included:0,requested:5}});
@@ -49,6 +49,12 @@ const allResult=await all.json();
 assert.deepEqual(allResult.subclasses,['Arc','Void']);
 assert.deepEqual(allResult.gearArt,{included:0});
 assert.equal((await run(req(site,{...pick,subclass:'all'}),env,worker,async()=>new Response(null,{status:400}))).status,503);
+const gateway=await run(req(),env,worker,async()=>new Response(null,{status:502}));
+assert.equal(gateway.status,503);
+assert.equal((await gateway.json()).code,'RANKER_UNAVAILABLE');
+const algorithm=await run(req(),env,worker,async()=>new Response(null,{status:502,headers:{'X-Buildcraft-Ranker':'1'}}));
+assert.equal(algorithm.status,502);
+assert.equal((await algorithm.json()).code,undefined);
 let click;const els={
  'refresh-run':{addEventListener:(event,carry)=>{assert.equal(event,'click');click=carry}},
  'refresh-status':{},'refresh-report':{hidden:true},'refresh-freshness':{hidden:true},'refresh-connect':{},
@@ -90,6 +96,7 @@ let active=0;
 let scenario='mixed';
 const callsBatch=[];
 vm.runInNewContext(client,{...sandbox,document:{getElementById:k=>batchEls[k],createElement:()=>({})},
+ setTimeout:(f,ms)=>setTimeout(f,ms===15000?0:ms),
  fetch:async (url,opt)=>{
    assert.equal(url,'/api/refresh-builds');
    const input=JSON.parse(opt.body), sub=input.subclass;
@@ -98,6 +105,8 @@ vm.runInNewContext(client,{...sandbox,document:{getElementById:k=>batchEls[k],cr
    assert.equal(++active,1,'Only one ranker request at once');
    await Promise.resolve();
    --active;
+   if(scenario==='outage'||(scenario==='recovers'&&sub==='Solar'&&callsBatch.filter(s=>s==='Solar').length===1))
+     return Response.json({error:'The ranking service is temporarily unavailable.',code:'RANKER_UNAVAILABLE'},{status:503});
    if(scenario==='auth')return Response.json({error:'Reconnect Bungie.'},{status:401});
    if(scenario==='mixed'&&sub==='Prismatic')return Response.json({error:'Ranking timed out.'},{status:504});
    if(scenario==='stop')events['stop-click']();
@@ -121,5 +130,15 @@ await events['run-click']();
 assert.deepEqual(callsBatch,['Void']);
 assert.match(batchEls['refresh-status'].textContent,/^Stopped\. 1 of 6/);
 assert.equal(batchEls['refresh-stop'].hidden,true);
+scenario='recovers';callsBatch.length=0;
+await events['run-click']();
+assert.deepEqual(callsBatch,['Void','Solar','Solar','Arc','Stasis','Strand','Prismatic']);
+assert.match(batchEls['refresh-status'].textContent,/^6 of 6/);
+const afterRecovery=batchEls['refresh-report'].src;
+scenario='outage';callsBatch.length=0;
+await events['run-click']();
+assert.deepEqual(callsBatch,['Void','Void']);
+assert.equal(batchEls['refresh-report'].src,afterRecovery);
+assert.match(batchEls['refresh-status'].textContent,/service is temporarily unavailable/);
 URL.revokeObjectURL(batchEls['refresh-report'].src);
 console.log('Progressive refresh: sequential progress, selectable completed reports, partial timeout, reconnection, and stop passed.');
