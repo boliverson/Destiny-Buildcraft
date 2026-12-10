@@ -146,7 +146,7 @@ def card_set(group, player, family):
 
 def generate(capture, player, subclass, mode, *, fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
     started=monotonic()
-    if player not in CLASSES or subclass not in SUBS or mode not in MODES:
+    if player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES:
         raise ValueError("Choose a class, subclass, and mode.")
     definitions={}
     def read_definitions(source, snapshot):
@@ -165,7 +165,8 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
         raise ValueError("No complete build could be ranked for this inventory.")
     captured = inv.provenance["captured_at"]
     counts = ranked["inventory_counts"]
-    d = {"title":f"{subclass} {player} · Fresh Bungie builds",
+    title = f"All subclasses · {player}" if subclass == "all" else f"{subclass} {player}"
+    d = {"title":f"{title} · Fresh Bungie builds",
          "summary":f"Ranked {counts['weapon']} weapon copies and {counts['armor']} armor pieces from the current Bungie capture. These are estimated fits, not play-tested winners.",
          "start_here":"Choose weapons and review Build details. Equip manually in Destiny. Only Exotics found in this capture are considered.",
          "builds":cards, "private_inventory":True, "inventory_source":inv.provenance,
@@ -175,7 +176,7 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
         d["vault_review"]["scope"] += " Some exact matches could not be verified; keep all uncertain copies."
     report.validate(d)
     art_by, ids=dim_handoff.make_index(inv.rows)
-    images={}
+    images, planned = {}, {}
     preview = preview_recipes(sorted(cards, key=report.display_order), art_by, ids, definitions)
     if include_art and monotonic()-started<67:
         planned=public_art.requests_for(cards,art_by,definitions)
@@ -184,14 +185,16 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
         path = Path(folder)/"report.html"
         report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images,preview_markers=True)
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
-                "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text(),"equipPreview":preview}
+                "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text(),"equipPreview":preview,
+                "subclasses": [name for name in SUBS if any(card["subclass"] == name for card in cards)],
+                "gearArt": {"included": len(images), "requested": len(planned)}}
 
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
     parser.add_argument("player",choices=CLASSES)
-    parser.add_argument("subclass",choices=SUBS)
+    parser.add_argument("subclass",choices=(*SUBS, "all"))
     parser.add_argument("mode",choices=MODES)
     args=parser.parse_args()
     sys.stdout.write(json.dumps(generate(args.capture,args.player,args.subclass,args.mode),separators=(",",":")))
