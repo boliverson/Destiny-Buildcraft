@@ -19,3 +19,6 @@ private/
 *.zip
 *DIM-import.txt
 .sites-checkout/
+
+# Private Bungie inventory downloads
+Buildcraft-Bungie-Inventory*.json

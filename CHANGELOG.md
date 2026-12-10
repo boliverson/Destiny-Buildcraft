@@ -1,5 +1,12 @@
 # Changelog
 
+## v43 · development
+
+- Added a read-only Bungie snapshot download to the existing private Buildcraft Site.
+- Added shared Bungie and DIM inventory inputs for PvE/PvP ranking, exact-copy report previews, and build-use protection. Direct reports can run Private Crucible in manual setup mode.
+- Preserved selected and alternate plug hashes by socket. The optional DIM preview requires matching fresh source evidence. Missing randomized base stats stay unknown and Bungie snapshots withhold Vault Clear decisions.
+- Documented the private snapshot-to-report workflow. Live Bungie capture, iPhone/iPad and owner-only deployment verification are pending.
+
 ## v42 · 2026-12-10
 - Moved round tracking, gear returns, and optional live inventory reading into the same private Buildcraft web app.
 - Tracked rolls use the report already on screen, without a file upload. Quick roll and copy-to-DIM still work without Bungie sign-in.

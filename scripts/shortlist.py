@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only DIM planner. Outputs heuristic candidates as JSON; requires only Python 3.9+."""
-import argparse, collections, csv, io, itertools, json, pathlib, re, sys, zipfile
+"""Read-only Bungie and DIM inventory planner. Outputs heuristic candidates as JSON; requires only Python 3.9+."""
+import argparse, collections, itertools, json, pathlib, re, sys, zipfile
 import pvp_fit, weapon_matrix
 import build_evidence, exotic_pool, damage_review, weapon_portfolio, exotic_weapon_fit, weapon_perks
+from inventory import input_data, load_inventory
 from gear_copy import location, reader_label
 import artifact_advisor, subclass_advisor, armor_mods, weapon_performance, vault_review, vault_compare
 
@@ -13,8 +14,6 @@ CLASSES=("Hunter","Titan","Warlock")
 STATS=("Weapons","Health","Class","Grenade","Super","Melee")
 ARMOR_SLOTS=("Helmet","Gauntlets","Chest Armor","Leg Armor","Class Item")
 WEAPON_SLOTS=("KineticSlot","Energy","Power")
-FILERE=re.compile(r"destiny-(armor|weapon|ghost)s?(?:[ _-]?\(\d+\))?\.csv$",re.I)
-MAX=48*1024*1024
 SET_RULES=json.loads((pathlib.Path(__file__).resolve().parent.parent / "references" / "armor-perks.json").read_text(encoding="utf-8"))
 INDEX_ROOT=pathlib.Path(__file__).resolve().parent.parent / "references"
 SET_INDEX=json.loads((INDEX_ROOT/"armor-manifest-index.json").read_text(encoding="utf-8"))
@@ -151,36 +150,6 @@ def manifest_sets(set_file,perk_file):
     if not fresh:raise ValueError("The supplied set manifest has no usable item-hash memberships.")
     SET_IDS.clear();SET_IDS.update(fresh);SET_SOURCE="caller-provided Bungie definitions"
 
-def identity(path):
-    m=FILERE.fullmatch(pathlib.PurePosixPath(str(path)).name)
-    return m.group(1).lower() if m else None
-
-def input_data(paths):
-    data={}
-    def accept(kind,b,origin):
-        if kind in data: raise ValueError(f"Multiple {kind} exports found; supply one inventory snapshot at a time.")
-        if len(b)>MAX: raise ValueError(f"{kind} CSV exceeds the 48 MiB safety limit.")
-        f=csv.DictReader(io.StringIO(b.decode("utf-8-sig"),newline=""))
-        if not {"Name","Rarity"}.issubset(f.fieldnames or []) or (kind=="armor" and not {"Type","Equippable"}.issubset(f.fieldnames or [])) or (kind=="weapon" and not {"Ammo","Category"}.issubset(f.fieldnames or [])):
-            raise ValueError(f"{kind} CSV is missing required DIM columns ({origin}).")
-        data[kind]=[r for r in f if (r.get("Name") or "").strip()]
-    for p in paths:
-        if zipfile.is_zipfile(p):
-            with zipfile.ZipFile(p) as z:
-                if len(z.infolist())>10000:raise ValueError("Too many ZIP entries.")
-                for e in z.infolist():
-                    path=pathlib.PurePosixPath(e.filename)
-                    if path.is_absolute() or '..' in path.parts or any(k.startswith('.') or k=='__MACOSX' for k in path.parts):continue
-                    kind=identity(path)
-                    if not kind or e.is_dir():continue
-                    if e.file_size>MAX:raise ValueError(f"{kind} CSV exceeds the 48 MiB safety limit.")
-                    with z.open(e) as f: accept(kind,f.read(MAX+1),path.name)
-        else:
-            kind=identity(p)
-            if not kind:raise ValueError("Use DIM weapon, armor or ghost CSV names, or supply the original ZIP.")
-            with p.open("rb") as f:accept(kind,f.read(MAX+1),p.name)
-    return data
-
 def number(x):
     try:return int(x)
     except (TypeError,ValueError):return None
@@ -233,7 +202,7 @@ def set_pattern(counts):
 def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=()):
     if required_exotic:
         pinned=[x for x in items if x["exotic"] and exotic_pool.key(x["name"])==exotic_pool.key(required_exotic) and sub in ALLOWED.get(x["name"],SUBS)]
-        if not pinned:return [],["Required Exotic armor not in the eligible DIM pool: "+required_exotic]
+        if not pinned:return [],["Required Exotic armor not in the eligible inventory pool: "+required_exotic]
         pin_slot=pinned[0]["slot"]
         items=[x for x in items if x in pinned or not x["exotic"] and x["slot"]!=pin_slot]
     by={s:[] for s in ARMOR_SLOTS}; weights=wweights(focus,sub)
@@ -336,7 +305,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
 def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None):
     if required_weapon:
         pinned=[x for x in items if exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
-        if not pinned:return [],["Required weapon not in the eligible DIM pool: "+required_weapon]
+        if not pinned:return [],["Required weapon not in the eligible inventory pool: "+required_weapon]
         pin_slot=pinned[0]["slot"]
         items=[x for x in items if x["slot"]!=pin_slot or exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
     evidence={}
@@ -612,6 +581,7 @@ def automatic_vault_usage(report,data):
         pair(label+" export-ready route",g.get("export_ready_fallback"))
         for entry in g.get("varied_options",[]):bank(label+" weapon alternative","weapons",entry)
         for entry in g.get("setup_options",[]):pair(label+" selectable setup",entry)
+        for entry in g.get("weapon_matrix",{}).get("routes",[]):pair(label+" matrix setup",entry)
         for choices in g.get("weapon_option_routes",{}).values():
             for entry in choices:pair(label+" selectable weapon",entry)
     for seed in report.get("community_comparisons",[]):
@@ -651,6 +621,9 @@ def main(argv=None):
     aa.add_argument("--require-super",default="",help="Exact Super name; use with one explicit --subclass.")
     aa.add_argument("--require-grenade",default="",help="Exact grenade name for comparing a specific legal setup; use one --subclass.")
     aa.add_argument("--weapon-matrix",action="store_true",help="Rank a bounded three-slot picker for each confirmed default/ready route.")
+    aa.add_argument("--bungie-dim-preview", action="store_true",
+                    help="Allow Bungie-verified perk changes for a matching optional DIM preview.")
+    aa.add_argument("--bungie-items",type=pathlib.Path,help="Offline English item Manifest JSON for a Buildcraft Bungie snapshot.")
     aa.add_argument("--weapon-sockets",type=pathlib.Path,help="Optional matching Bungie weapon socket snapshot. Pass the same input at render time.")
     aa.add_argument("--require-exotic",default="",help="Exact exported Exotic armor name; must be in every returned armor set.")
     aa.add_argument("--mod-energy",choices=("target","current"),default="target",help="Full attainable mod energy target, or current sockets only.")
@@ -668,9 +641,16 @@ def main(argv=None):
     if args.focus!="all" and args.focus not in domain:aa.error("Focus is not available in this mode.")
     try:
         manifest_sets(args.manifest_sets,args.manifest_perks)
-        data=input_data(args.paths)
-        live=weapon_perks.read_profile_sockets(args.weapon_sockets) if args.weapon_sockets else {}
-    except (OSError,ValueError,zipfile.BadZipFile,UnicodeError,RuntimeError) as exc:aa.error(str(exc))
+        inventory=load_inventory(args.paths,args.bungie_items)
+        data=inventory.rows
+        if inventory.provenance and args.weapon_sockets:
+            aa.error("A Bungie snapshot already contains its own socket data.")
+        if args.bungie_dim_preview and not inventory.provenance:
+            aa.error("--bungie-dim-preview requires a Bungie snapshot.")
+        live=weapon_perks.read_profile_sockets(args.weapon_sockets) if args.weapon_sockets else (
+            inventory.sockets if args.bungie_dim_preview else {}
+        )
+    except (OSError,ValueError,zipfile.BadZipFile,UnicodeError,RuntimeError,TypeError,AttributeError) as exc:aa.error(str(exc))
     counts=collections.Counter(r.get("Equippable") for r in data.get("armor",[]) if r.get("Equippable") in CLASSES and armor_slot(r))
     cls=args.cls or (max(CLASSES,key=lambda c:counts[c]) if counts else None)
     if args.require_grenade:
@@ -693,17 +673,25 @@ def main(argv=None):
     perk_snapshots={}
     if live:
         id_counts=collections.Counter(vault_review.ref(r) for r in data.get("weapon",[]))
+        fingerprint_counts=collections.Counter(
+            reader_label(row,"weapon",row.get("Category")) for row in data.get("weapon",[])
+        )
         for raw in data.get("weapon",[]):
             iid=vault_review.ref(raw)
+            label=reader_label(raw,"weapon",raw.get("Category"))
             if (iid in live and id_counts[iid]==1 and str(raw.get("Hash"))==live[iid][0]
-                and raw.get("Category") in WEAPON_SLOTS):
-                perk_snapshots[reader_label(raw,"weapon",raw["Category"])]=live[iid][1]
+                and fingerprint_counts[label]==1 and raw.get("Category") in WEAPON_SLOTS):
+                perk_snapshots[label]=live[iid][1]
     armor,weapons,exotic_policy=exotic_pool.merge(armor,weapons,cls,args.exclude_exotic,not args.owned_exotics_only,args.avoid_type)
     for w in weapons:
         if w["exotic"] and "exotic_effects" not in w:exotic_weapon_fit.annotate(w)
     export_armor=exotic_pool.confirmed_only(armor)
     export_weapons=exotic_pool.confirmed_only(weapons)
     report={"inventory_counts":{k:len(data.get(k,[])) for k in ("armor","weapon","ghost")},"rankable_counts":{"armor_for_class":len(armor),"weapons":len(weapons)},"armor_by_class":dict(counts),"class":cls,"mode":args.mode,"ammo_availability_assumption":args.ammo,"distance":args.distance,"armor_perk_coverage":{"source":SET_SOURCE,"catalog_set_count":len(SET_RULES),"catalog_perk_count":sum(len(a) for a in SET_RULES.values()),"recognized_family_counts":dict(collections.Counter(i["set_candidate"] for i in armor if i["set_candidate"])),"unresolved_legendary_pieces":sum(not i["exotic"] and not i["set_candidate"] for i in armor),"owned_set_review":{k:SET_RULES[k] for k in sorted({i["set_candidate"] for i in armor if i["set_candidate"]})}},"equipped_armor":[i for i in armor if i["equipped"]],"equipped_weapon_candidates_all_classes":[{k:v for k,v in i.items() if k!="perks"} for i in weapons if i["equipped"]],"warnings":["Mode-specific heuristic ranks with scoped benchmark estimates; no claim of measured damage for the actual loadout.","Set candidates and selectable perk combinations need confirmation. DIM cannot prove subclass or mod unlocks.","Power is a soft preference only when --min-power is provided."],"groups":[]}
+    if inventory.provenance:
+        report["inventory_source"]={**inventory.provenance, "dim_preview":args.bungie_dim_preview}
+        report["warnings"][1]="Set candidates and subclass or mod unlocks need confirmation."
+        report["warnings"].extend(inventory.provenance["notes"])
     report["exotic_access"]=exotic_policy
     if args.mode!="pvp" and args.focus in ("all","dps"):
         report["observed_rotation_evidence"]=damage_review.observed(cls, weapons)
@@ -922,6 +910,10 @@ def main(argv=None):
             name=set_name(row)
             return (name+": "+", ".join(f'{p["pieces"]}pc {p["name"]}' for p in SET_RULES[name])) if name in SET_RULES else None
         report["vault_review"]=vault_compare.compare(data,usage,keep,sets=set_label)
+        if inventory.provenance:
+            report["vault_review"].update(count=0,items=[],compare_groups=[],scope=(
+                "Bungie inventory review. Clear decisions are withheld because DIM protection metadata is unavailable."
+            ))
     print(json.dumps(report,indent=2,ensure_ascii=False))
 
 if __name__=="__main__":main()

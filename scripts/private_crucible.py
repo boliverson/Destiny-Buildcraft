@@ -5,7 +5,7 @@ from dim_handoff import CLASS,gear_count,tracker_ready,validate_import
 esc=lambda x:html.escape(str(x),quote=True)
 
 def pool(report):
-    if report.get("dim_private") is not True:return []
+    if not (report.get("dim_private") is True or report.get("private_inventory") is True):return []
     result=[]
     grouped={i:root for root,indexes in build_choices.families(report.get("builds",[])).items()
              if len(indexes)>1 for i in indexes}

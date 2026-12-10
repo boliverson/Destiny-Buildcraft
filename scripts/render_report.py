@@ -473,7 +473,7 @@ for(const f of choiceGroups){
       // explicit selection after they have found the build.
       if($('query').value)$('query').value='';
       f.selected=target.id;filter();
-      panel.querySelector('.matrix-status').textContent='DIM preview updated.';
+      panel.querySelector('.matrix-status').textContent='Setup updated.';
     });
   }
   for(const link of f.links)link.addEventListener('click',event=>{
@@ -944,10 +944,22 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
     access=access_line(d)
     access_html=f'<p>{esc(access)}</p>' if access else ''
     privacy = "This report contains your exact DIM links. Keep it private." if hosted else "This file contains your exact DIM links. Open it in a browser and keep it private."
-    private_html=f'<p class="dim-private">{privacy}</p>' if d.get("dim_private") else ''
+    if d.get("private_inventory") and not d.get("dim_private"):
+        privacy = "This report contains your private inventory recommendations. Keep it private."
+    private_html=f'<p class="dim-private">{privacy}</p>' if d.get("dim_private") or d.get("private_inventory") else ''
+    inventory_info=d.get("inventory_source") if d.get("private_inventory") else None
+    if inventory_info:
+        notes="".join(f"<li>{esc(note)}</li>" for note in inventory_info["notes"])
+        private_html+=f'<details><summary>Bungie inventory · {esc(inventory_info["captured_at"])}</summary><ul>{notes}</ul></details>'
     environment_note = "This app stages DIM previews only. It never moves or equips gear." if hosted else "This file works offline. DIM and source links need internet."
+    if inventory_info and not d.get("dim_private"):
+        environment_note = "These recommendations use the captured Bungie inventory. Set up builds in Destiny."
     vault_html=''
-    if d.get("vault_review") is not None and not vault_detail:
+    if d.get("vault_review") is not None and inventory_info:
+        matched=len(protection.ids) if protection else 0
+        vault_html=('<section class="sources" id="vault-decisions"><h2>Vault decisions</h2>'
+                    f'<p>{esc(d["vault_review"]["scope"])}</p><p>{matched} exact weapon copies matched to report builds.</p></section>')
+    elif d.get("vault_review") is not None and not vault_detail:
         cards=vault_decisions.make(d["vault_review"],vault_views,roll_index,protection=protection)
         jumps=[]; rows=[]
         for i,g in enumerate(cards):
@@ -1497,6 +1509,11 @@ def main():
     a.add_argument("--stem",default="Destiny-Buildcraft",help="Download filename stem (HTML only).")
     a.add_argument("--format",choices=["web","html"],default="html",
                    help="web: private hosting entry point; html: downloadable standalone report (default).")
+    a.add_argument("--bungie-source",type=pathlib.Path,
+                   help="Use the same private Buildcraft Bungie snapshot used to rank the builds.")
+    a.add_argument("--bungie-dim-preview",action="store_true",
+                   help="Enable optional DIM previews for a matching Bungie shortlist with the same option.")
+    a.add_argument("--bungie-items",type=pathlib.Path,help="Offline English item Manifest JSON for --bungie-source.")
     a.add_argument("--dim-source",action="append",default=[],type=pathlib.Path,
                    help="Add personal Try It Out previews using the exact DIM export used to build the report. Repeat for CSVs. Omit to make a shareable report.")
     a.add_argument("--weapon-sockets",type=pathlib.Path,
@@ -1511,6 +1528,10 @@ def main():
                    help="Opt into expanded audit detail instead of the default Keep/Clear checklist.")
     args=a.parse_args()
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}',args.stem):a.error("Use a simple filename stem.")
+    if (args.bungie_items or args.bungie_dim_preview) and not args.bungie_source:
+        a.error("Bungie options require --bungie-source.")
+    if args.bungie_source and (args.dim_source or args.vault_source or args.weapon_sockets):
+        a.error("Use one inventory source per report.")
     if args.weapon_sockets and not args.dim_source:a.error("--weapon-sockets requires the matching --dim-source.")
     try:
         roll_index=vault_community.load(args.roll_evidence) if args.roll_evidence else None
@@ -1518,11 +1539,34 @@ def main():
         if len(raw)>6_000_000:raise ValueError("Report exceeds the 6 MB size limit.")
         d=json.loads(raw)
         d.pop("dim_private",None)
+        d.pop("private_inventory",None)
         for b in d.get("builds",[]):b.pop("dim_import",None)
         validate(d)
         visuals=[]; snapshot=None; protection=None
+        if args.bungie_source:
+            from inventory import load_inventory
+            inventory=load_inventory([args.bungie_source],args.bungie_items)
+            if not inventory.provenance:
+                a.error("--bungie-source requires a Buildcraft Bungie snapshot JSON.")
+            snapshot=inventory.rows
+            ranked_source=d.get("inventory_source") or {}
+            expected=ranked_source.get("snapshot_digest")
+            if expected is not None and expected!=inventory.provenance["snapshot_digest"]:
+                a.error("The report and Bungie snapshot come from different captures.")
+            d["inventory_source"]=inventory.provenance
+            d["private_inventory"]=True
+            if args.bungie_dim_preview:
+                if not (expected and ranked_source.get("dim_preview") and ranked_source.get("handoff_eligible")
+                        and inventory.provenance["handoff_eligible"]):
+                    a.error("DIM preview requires the same fresh Bungie capture and the preview flag at ranking time.")
+                dim_handoff.enrich(d,snapshot,inventory.sockets,push_only=True)
+                # Ambiguous matrix cards can still render as manual setups.
+                for b in d["builds"]:
+                    if b.get("weapon_matrix_id") and dim_handoff.gear_count(b["dim_import"]["payload"])<8:
+                        del b["dim_import"]
+                validate(d)
         if args.dim_source or args.vault_source:
-            from shortlist import input_data
+            from inventory import input_data
             snapshot=input_data(args.dim_source or args.vault_source)
         if args.dim_source:
             live=weapon_perks.read_profile_sockets(args.weapon_sockets) if args.weapon_sockets else None
@@ -1536,6 +1580,11 @@ def main():
             vault_snapshot=input_data(args.vault_source) if args.dim_source and args.vault_source else snapshot
             if vault_snapshot is not None:visuals=vault_display.section_views(d,vault_snapshot)
             protection=vault_build_guard.build_guard(d,vault_snapshot if snapshot==vault_snapshot else None)
+            if args.bungie_source:
+                protection.complete=False
+                d["vault_review"].update(count=0,items=[],compare_groups=[],scope=(
+                    "Bungie snapshot. Keep exact copies used in builds and alternatives. Clear decisions are withheld."
+                ))
     except (OSError,ValueError,TypeError,AttributeError) as exc:a.error(str(exc))
     args.out_dir.mkdir(parents=True,exist_ok=True)
     hosted=args.format=="web"
