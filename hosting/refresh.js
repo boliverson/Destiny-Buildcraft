@@ -67,8 +67,10 @@ if(run&&status&&frame&&fresh&&connect){
       if(!response.ok){
         if(response.status===401)connect.hidden=false;
         let msg='Could not refresh builds right now.';
-        try{const body=await response.json();if(typeof body.error==='string')msg=body.error}catch{}
-        const failure=new Error(msg);failure.status=response.status;throw failure;
+        let code;
+        try{const body=await response.json();if(typeof body.error==='string')msg=body.error;code=body.code}catch{}
+        const failure=new Error(msg);failure.status=response.status;
+        failure.tryAgain=code==='RANKER_UNAVAILABLE';throw failure;
       }
       const data=await response.json();
       if(!Number.isFinite(Date.parse(data.capturedAt))||typeof data.html!=='string'||
@@ -105,7 +107,15 @@ if(run&&status&&frame&&fresh&&connect){
         if(stopping)break;
         status.textContent='Ranking '+subclass+' ('+(i+1)+' of '+order.length+'). '+finished.size+' ready. Keep this tab open.';
         try{
-          const report=await requestReport({...choices,subclass});
+          let report;
+          try{report=await requestReport({...choices,subclass});}
+          catch(error){
+            if(!error.tryAgain||stopping)throw error;
+            status.textContent='Ranking service briefly unavailable. Retrying '+subclass+' once after a short wait.';
+            await new Promise(resolve=>setTimeout(resolve,15000));
+            if(stopping)break;
+            report=await requestReport({...choices,subclass});
+          }
           const first=finished.size===0;
           finished.set(subclass,report);
           const selected=first?subclass:resultPicker?.value;
@@ -113,7 +123,7 @@ if(run&&status&&frame&&fresh&&connect){
           if(first)show(report);
         }catch(error){
           failures.push(subclass+': '+reason(error));
-          if(error.status===401||error.status===403)break;
+          if(error.status===401||error.status===403||error.tryAgain)break;
         }
       }
       const kept=finished.size?' Pick a finished subclass above.':previous?' Showing the last successful refresh.':' Your saved report below is unchanged.';
@@ -153,7 +163,7 @@ async function cappedRead(body,max){
  return out;
 }
 async function refreshBuilds(req,env,worker,fetchRank=fetch){
- const err=(error,status)=>reply({error},'application/json',status);
+ const err=(error,status,code)=>reply(code?{error,code}:{error},'application/json',status);
  if(req.method!=='POST')return err('Use Refresh and build.',405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return err('Refresh from the private Buildcraft page.',403);
  const config=rankerConfig(env);
@@ -173,11 +183,16 @@ async function refreshBuilds(req,env,worker,fetchRank=fetch){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),95000);
  try{
   const capture=await cappedRead(snapshot.body,12*1024*1024);
-  const remote=await fetchRank(config.url,{method:'POST',redirect:'error',signal:controller.signal,
+  let remote;
+  try{remote=await fetchRank(config.url,{method:'POST',redirect:'error',signal:controller.signal,
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.token,'X-Buildcraft-Class':playerClass,
-    'X-Buildcraft-Subclass':subclass,'X-Buildcraft-Mode':mode},body:capture});
+    'X-Buildcraft-Subclass':subclass,'X-Buildcraft-Mode':mode},body:capture});}
+  catch(error){if(controller.signal.aborted)throw error;
+   return err('The ranking service is temporarily unavailable.',503,'RANKER_UNAVAILABLE');}
+  if([502,503,504].includes(remote.status)&&remote.headers.get('x-buildcraft-ranker')!=='1')
+   return err('The ranking service is temporarily unavailable.',503,'RANKER_UNAVAILABLE');
   if(remote.status===504)return err('Ranking timed out. Try again shortly.',504);
-  if(remote.status===503)return err('The ranker is busy. Try again shortly.',503);
+  if(remote.status===503)return err('The ranker is busy. Try again shortly.',503,'RANKER_UNAVAILABLE');
   if(remote.status===400&&subclass==='all')return err('The ranking service must be updated for All subclasses. You can still choose one subclass.',503);
   if(!remote.ok)return err('Could not generate builds from this capture.',502);
   const data=JSON.parse(new TextDecoder().decode(await cappedRead(remote.body,6*1024*1024)));
