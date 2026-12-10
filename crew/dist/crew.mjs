@@ -65,5 +65,9 @@ find('shareRoll').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(url.href);find('rollStatus').textContent='Link copied for this exact roll.'}
  catch{find('copyBox').hidden=false;find('copyLink').value=url.href;find('copyLink').focus();find('copyLink').select()}
 });
-const shared=fromHash(location.hash);
-if(shared)show(shared);
+function openShared(){
+ const shared=fromHash(location.hash);
+ if(shared){show(shared);find('roller').scrollIntoView({block:'start'})}
+}
+window.addEventListener('hashchange',openShared);
+openShared();
