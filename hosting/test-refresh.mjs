@@ -40,6 +40,15 @@ assert.deepEqual(await success.json(),data);
 assert.equal((await run(req(),env,worker,async()=>Response.json({...data,mode:'pvp'}))).status,502);
 assert.equal((await run(req(),env,worker,async()=>Response.json({...data,capturedAt:'2000-01-01'}))).status,502);
 assert.equal((await run(req(),env,worker,async()=>new Response(null,{status:504}))).status,504);
+const all=await run(req(site,{...pick,subclass:'all'}),env,worker,async (_,opt)=>{
+ assert.equal(opt.headers['X-Buildcraft-Subclass'],'all');
+ return Response.json({...data,subclass:'all',subclasses:['Void','Arc','Unknown'],gearArt:{included:0,requested:5}});
+});
+assert.equal(all.status,200);
+const allResult=await all.json();
+assert.deepEqual(allResult.subclasses,['Arc','Void']);
+assert.deepEqual(allResult.gearArt,{included:0});
+assert.equal((await run(req(site,{...pick,subclass:'all'}),env,worker,async()=>new Response(null,{status:400}))).status,503);
 let click;const els={
  'refresh-run':{addEventListener:(event,carry)=>{assert.equal(event,'click');click=carry}},
  'refresh-status':{},'refresh-report':{hidden:true},'refresh-freshness':{hidden:true},'refresh-connect':{},
