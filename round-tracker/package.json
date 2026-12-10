@@ -5,6 +5,6 @@
   "scripts": {
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
-    "test": "node tests/smoke.mjs && node tests/rounds.mjs && node tests/wildcard.mjs && node tests/equip-preview.mjs && node tests/equip-rehearsal.mjs"
+    "test": "node tests/smoke.mjs && node tests/rounds.mjs && node tests/wildcard.mjs && node tests/equip-preview.mjs && node tests/equip-rehearsal.mjs && node tests/bungie-equip.mjs"
   }
 }

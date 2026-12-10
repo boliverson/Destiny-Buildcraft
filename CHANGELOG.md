@@ -1,5 +1,9 @@
 # Changelog
 
+## v45 guarded Bungie equip candidate
+- Add the opt-in, server-only gear equip service and single-use review store; no production route or Bungie permission change. Only exact copies already carried by the selected character can be equipped.
+- Re-read equipped gear before and after a confirmed attempt and report partial or unverified outcomes. Do not retry writes, move items, or change subclass settings.
+
 ## Keep the ranker responsive
 - Serve readiness checks even when one ranking job is running. Keep one active ranking job and a bounded number of open connections.
 - For a temporary hosting outage, wait and retry the current subclass once; stop the queue if hosting is still unavailable. Ordinary ranking errors are not retried.
