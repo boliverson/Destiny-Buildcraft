@@ -10,6 +10,7 @@ Buildcraft v43 direct inventory is on `main` after PR #1 and the hosted follow-u
 | Native equip rehearsal (v45) | Synthetic-only confirm, pre-action recheck and exact-copy readback for gear on the selected character. No live route, Bungie permission change or transfers. |
 | Bungie equip candidate (v45) | Server-only, disabled and not routed. Mocked gear-only action and exact-copy readback verified; needs owner-session/UI integration and an explicitly confirmed in-game test before release. |
 | Report formats | Mobile web app and downloadable HTML. |
+| Pre-beta weapon ranking | Bounded Exotic weapon search and a rarity comparison in the fresh report; PvP Exotic-only effects remain unmodeled. Synthetic tests verify both modes. Private and live gameplay validation still required. |
 | Weapon picker | Checked combinations in all three weapon slots; owned substitutions where possible; manual setup in Destiny. |
 | Private Crucible | Roll any PvE or PvP build and jump to its exact setup. No external handoff. |
 | Tracked returns | Paused until native loadout application can establish which pieces were borrowed; the web app blocks the retired tracker routes. |

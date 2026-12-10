@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-beta weapon ranking review
+- Keep a bounded set of distinct Exotic weapon candidates in each slot, even when many similar Legendary rolls fill the general shortlist. Keep the strongest evaluated setup as the default, regardless of rarity.
+- Explain the default against the strongest evaluated owned setup of the other rarity lane in both modes. Offer a separately checked full setup when the comparison is close; the existing weapon picker stays intact.
+- Keep curated PvE Exotic effects separate from PvP estimates. See [the ranking calibration guide](references/ranker-calibration.md).
+
 ## v45 guarded Bungie equip candidate
 - Add the opt-in, server-only gear equip service and single-use review store; no production route or Bungie permission change. Only exact copies already carried by the selected character can be equipped.
 - Re-read equipped gear before and after a confirmed attempt and report partial or unverified outcomes. Do not retry writes, move items, or change subclass settings.

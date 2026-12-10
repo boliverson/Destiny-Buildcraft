@@ -1,4 +1,5 @@
 import base64
+import copy
 import io
 import json
 import pathlib
@@ -15,6 +16,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"refresh"))
 from test_v43_bungie_inventory import fixture,WEAPON_ID
 from rank_report import generate
+import shortlist
 from manifest_stream import selected_items
 from manifest_cache import public_manifest
 from public_art import thumbnails
@@ -48,6 +50,54 @@ class Refresh(unittest.TestCase):
         self.assertEqual(set(inputs["definitions"]), {"301","302","303","400","401","402","403","404"})
         self.assertEqual(result["html"].count("<!--equip-preview:"),result["builds"])
         self.assertNotIn("destinyitemmanager.com",result["html"])
+
+    def test_exotic_weapon_is_compared_in_pve_and_pvp_without_requiring_one(self):
+        capture, items = fixture()
+        vault = capture["vault"]
+        for item in items.values():
+            if item.get("itemType") in (2, 3):
+                item.update(equippable=True, allowActions=True, nonTransferrable=False)
+                item["inventory"]["tierType"] = 5
+        # More same-frame Legendaries than fit in the ordinary candidate slice.
+        for n in range(810, 839):
+            iid = str(1900000000000010000+n)
+            items[str(n)] = copy.deepcopy(items["301"])
+            items[str(n)]["displayProperties"]["name"] = f"Test Legendary {n}"
+            vault.append(dict(vault[0], itemHash=n, itemInstanceId=iid))
+            for component in capture["components"].values():
+                if WEAPON_ID in component: component[iid] = copy.deepcopy(component[WEAPON_ID])
+        exotic_iid = str(1900000000000010838)
+        items["838"]["displayProperties"]["name"] = "Test Exotic Pulse"
+        items["838"]["inventory"].update(tierTypeName="Exotic",tierType=6)
+        capture["components"]["instances"][exotic_iid]["gearTier"] = 1
+        capture["components"]["sockets"].pop(exotic_iid, None)
+        capture["components"]["reusablePlugs"].pop(exotic_iid, None)
+        capture["components"]["stats"].pop(exotic_iid, None)
+        from inventory import normalize_bungie
+        inv = normalize_bungie(capture, items)
+        with tempfile.TemporaryDirectory() as folder:
+            p = pathlib.Path(folder)
+            profile, manifest = p/"profile.json", p/"manifest.json"
+            profile.write_text(json.dumps(capture)); manifest.write_text(json.dumps(items))
+            ranked = shortlist.rank([str(profile),"--class","Hunter","--subclass","Void","--mode","both",
+                                     "--owned-exotics-only","--weapon-matrix"], inventory_override=inv)
+            result = generate(profile,"Hunter","Void","both",fixture_items=manifest,include_art=False)
+        for group in ranked["groups"]:
+            default = group["recommendations"]["performance"]
+            self.assertFalse(any(w["exotic"] for w in default["weapons"]["pieces"]))
+            compare = group["weapon_rarity_peer"]
+            self.assertIsNotNone(compare)
+            self.assertEqual([w["name"] for w in compare["weapons"]["pieces"] if w["exotic"]],
+                             ["Test Exotic Pulse"])
+            self.assertEqual(len(compare["armor"]["pieces"]),5)
+        self.assertIn("Why this weapon setup?",result["html"])
+        self.assertIn("does not model this Exotic",result["html"])
+        self.assertIn("does not have a curated rating",result["html"])
+        self.assertIn("Try Test Exotic Pulse",result["html"])
+        self.assertNotIn(exotic_iid,result["html"])
+        self.assertTrue(result["equipPreview"]["definitions"]["838"]["exotic"])
+        self.assertTrue(any(recipe and any(p["id"]==exotic_iid for p in recipe)
+                            for recipe in result["equipPreview"]["recipes"]))
 
     def test_all_subclasses_use_one_inventory_and_return_filtered_cards(self):
         capture, items = fixture()
