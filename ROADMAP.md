@@ -16,7 +16,7 @@ The feature branch now has a read-only vertical slice (see [v44 setup](reference
 
 ## v45: Native loadout application
 
-Preview exact moves and equips, ask for explicit confirmation, then verify what Bungie applied. Report anything unavailable or unverified rather than quietly skipping it. Begin with gear only; expand to subclass, Artifact and perk settings only if independently verified. Keep manual setup as a fallback. Use mocks for automated tests.
+The read-only preflight planner now checks selected gear; it is not wired to a production route. Preview exact moves and equips, ask for explicit confirmation, then verify what Bungie applied. Report anything unavailable or unverified rather than quietly skipping it. Begin with gear only; expand to subclass, Artifact and perk settings only if independently verified. Keep manual setup as a fallback. Use mocks for automated tests.
 
 ## v46: Integrated vault review
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v44 artwork and v45 preview groundwork
+
+- Restore public Bungie weapon and armor thumbnails in newly generated reports by exact item definition. Missing or slow icons leave the card usable. Redeploy the ranking service after review to pick up this change.
+- Add a read-only native gear preview planner for eight exact copies; no live app route, scopes, or gear writes are added.
+
 ## v44 · in-app refresh candidate
 
 - Added owner-only, read-only Bungie refresh, class/subclass/mode selection, and an in-page manual build report using the existing ranker.

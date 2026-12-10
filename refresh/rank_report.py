@@ -4,11 +4,14 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_choices
+import dim_handoff
+import public_art
 from inventory import load_inventory
 from manifest_stream import selected_items
 import pvp_fit
@@ -140,10 +143,19 @@ def card_set(group, player, family):
     return cards
 
 
-def generate(capture, player, subclass, mode, *, fixture_items=None):
+def generate(capture, player, subclass, mode, *, fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
+    started=monotonic()
     if player not in CLASSES or subclass not in SUBS or mode not in MODES:
         raise ValueError("Choose a class, subclass, and mode.")
-    inv = load_inventory([capture], fixture_items, public_items_reader=selected_items)
+    definitions={}
+    def read_definitions(source, snapshot):
+        picked=selected_items(source,snapshot)
+        if include_art:
+            definitions.update(picked)
+        return picked
+    inv = load_inventory([capture], fixture_items, public_items_reader=read_definitions)
+    if include_art and fixture_items is not None:
+        definitions=json.loads(fixture_items.read_text())
     if not inv.provenance.get("handoff_eligible") and fixture_items is None:
         raise ValueError("Refresh the Bungie capture first.")
     ranked = shortlist.rank([str(capture),"--class",player,"--subclass",subclass,"--mode",mode,
@@ -162,9 +174,14 @@ def generate(capture, player, subclass, mode, *, fixture_items=None):
     if not guard.complete:
         d["vault_review"]["scope"] += " Some exact matches could not be verified; keep all uncertain copies."
     report.validate(d)
+    art_by, images=None,{}
+    if include_art and monotonic()-started<67:
+        art_by,_=dim_handoff.make_index(inv.rows)
+        planned=public_art.requests_for(cards,art_by,definitions)
+        images=art_fetch(planned)
     with TemporaryDirectory() as folder:
         path = Path(folder)/"report.html"
-        report.html_report(d,path,protection=guard,hosted=True)
+        report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images)
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
                 "builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text()}
 

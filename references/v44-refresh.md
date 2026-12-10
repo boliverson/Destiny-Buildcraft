@@ -10,7 +10,7 @@ This release candidate adds a read-only pipeline behind the existing private Sit
 4. A sandboxed private report in the same page shows updated manual setup cards, weapon choices, and Private Crucible. The panel shows capture time and net weapon/armor counts versus the last refresh. A refresh failure preserves the last successful report in the current tab; the saved report remains below. This is not a per-copy inventory change log.
 5. Vault safeguards match exact copies across the final build variants and withhold all Clear suggestions for direct Bungie captures. The feature does not equip, move, lock, or dismantle anything.
 
-The quick generator covers setup details and selective playstyle notes; it does not embed fresh item artwork yet. It leaves the pre-existing curated report and downloadable HTML workflow unchanged.
+The quick generator covers setup details and selective playstyle notes; it includes exact-match Bungie item thumbnails when available after the artwork update is deployed. Thumbnail fetches are time-bounded and receive public asset paths only. It leaves the pre-existing curated report and downloadable HTML workflow unchanged.
 
 ## Private deployment
 

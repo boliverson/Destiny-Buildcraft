@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import pathlib
@@ -11,6 +12,7 @@ sys.path.insert(0,str(ROOT/"refresh"))
 from test_v43_bungie_inventory import fixture,WEAPON_ID
 from rank_report import generate
 from manifest_stream import selected_items
+from public_art import thumbnails
 from inventory import normalize_bungie
 from service import app
 
@@ -43,6 +45,40 @@ class Refresh(unittest.TestCase):
             with self.assertRaises(ValueError): selected_items(io.BytesIO(bad),capture,chunk_size=17)
         with self.assertRaisesRegex(ValueError,"size limit"):
             selected_items(io.BytesIO(data),capture,limit=40)
+
+    def test_exact_manifest_weapon_and_armor_art_embeds_without_account_data(self):
+        capture,items=fixture()
+        icons={301:"/common/destiny2_content/icons/test_weapon.png",400:"/common/destiny2_content/icons/test_armor.png"}
+        for item,path in icons.items():
+            items[str(item)]["displayProperties"]["icon"]=path
+        items["302"]["displayProperties"]["icon"]="https://elsewhere.invalid/help.svg"
+        icon=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXfoAAAAASUVORK5CYII=")
+        calls=[]
+        def art(planned):
+            self.assertEqual(planned,icons)
+            calls.append(planned)
+            return {item:icon for item in planned}
+        with tempfile.TemporaryDirectory() as folder:
+            source=pathlib.Path(folder)/"synthetic.json"
+            defs=pathlib.Path(folder)/"items.json"
+            source.write_text(json.dumps(capture));defs.write_text(json.dumps(items))
+            got=generate(source,"Hunter","Void","both",fixture_items=defs,art_fetch=art)
+            missing=generate(source,"Hunter","Void","both",fixture_items=defs,art_fetch=lambda _: {})
+        self.assertEqual(len(calls),1)
+        self.assertIn("art-301{background-image:url(data:image/png",got["html"])
+        self.assertIn("art-400{background-image:url(data:image/png",got["html"])
+        self.assertNotIn("/common/destiny2_content/icons/",got["html"])
+        self.assertNotIn(WEAPON_ID,got["html"])
+        self.assertEqual(got["builds"],missing["builds"])
+        self.assertIn("Fixture 301",missing["html"])
+        self.assertNotIn("data:image/png",missing["html"])
+        class Fake:
+            def open(self,url,timeout):
+                self_url=url
+                if self_url!="https://www.bungie.net"+icons[301]:
+                    raise OSError("simulated offline icon")
+                return io.BytesIO(icon)
+        self.assertEqual(thumbnails(icons,opener=Fake()),{301:icon})
 
     def test_service_does_not_forward_secret_or_run_unauthorized_work(self):
         seen=[]
