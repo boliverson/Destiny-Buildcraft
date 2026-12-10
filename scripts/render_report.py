@@ -751,7 +751,7 @@ def expanded_flags(vault,views,roll_index,protection):
         flags[i]=[{**first,"hold":True,"protection_hold":True},other]
     return flags
 
-def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_detail=False,protection=None,*,hosted=False,art_by=None):
+def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_detail=False,protection=None,*,hosted=False,art_by=None,art_images=None):
     if d.get("vault_review") is not None and protection is None:
         protection=vault_build_guard.build_guard(d,None)
     ordered=sorted(d["builds"],key=display_order)
@@ -759,12 +759,15 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
     art_css={}
     @lru_cache(maxsize=1024)
     def thumbnail(h):
-        img=vault_display.icon_bytes(vault_icons,h,max_size=88)
+        img=art_images.get(h) if art_images else None
+        mime="image/png" if img and img.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg"
+        if not img:
+            img=vault_display.icon_bytes(vault_icons,h,max_size=88)
         if not img:return ""
-        art_css[h]=f'.art-{h}{{background-image:url(data:image/jpeg;base64,{base64.b64encode(img).decode("ascii")});background-size:cover;background-position:center}}'
+        art_css[h]=f'.art-{h}{{background-image:url(data:{mime};base64,{base64.b64encode(img).decode("ascii")});background-size:cover;background-position:center}}'
         return f'<span class="item-art art-{h}" aria-hidden="true"></span>'
     card_art=[{slot:thumbnail(h) for slot,(h,_) in item_art.gear_art(b,art_by).items()}
-         if art_by and vault_icons else {} for b in ordered]
+         if art_by and (vault_icons or art_images) else {} for b in ordered]
     family=build_choices.families(ordered)
     def baseline(b):
         return (b["focus"],b.get("pvp_map"),tuple(v.split(" · ",1)[0] for v in build_choices.slot_copies(b).values()))
