@@ -1,5 +1,9 @@
 # Changelog
 
+## Progressive All subclasses refresh
+- One tap ranks each subclass separately so a timeout does not discard reports that finished. Switch among finished subclasses as they arrive, or stop after the current request. Single-subclass refresh is unchanged.
+
+
 ## All-subclass ranking performance
 - Reuse the current version of the public Bungie item Manifest between refreshes on a warm ranker. Never keep player inventory in the cache.
 - Reuse equivalent Fragment scoring and per-piece armor scores, without changing the evaluation rules, candidate pool, or the 80-second rank limit.
