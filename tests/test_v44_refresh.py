@@ -44,6 +44,20 @@ class Refresh(unittest.TestCase):
         self.assertEqual(result["html"].count("<!--equip-preview:"),result["builds"])
         self.assertNotIn("destinyitemmanager.com",result["html"])
 
+    def test_all_subclasses_use_one_inventory_and_return_filtered_cards(self):
+        capture, items = fixture()
+        with tempfile.TemporaryDirectory() as folder:
+            p = pathlib.Path(folder)
+            profile, manifest = p/"profile.json", p/"manifest.json"
+            profile.write_text(json.dumps(capture)); manifest.write_text(json.dumps(items))
+            result = generate(profile, "Hunter", "all", "both", fixture_items=manifest, include_art=False)
+        self.assertEqual(result["subclasses"], ["Solar","Arc","Void","Stasis","Strand","Prismatic"])
+        self.assertEqual((result["weapons"], result["armor"]), (3, 5))
+        self.assertGreaterEqual(result["builds"], 36)
+        for subclass in result["subclasses"]:
+            self.assertIn(f'data-subclass="{subclass.lower()}"', result["html"])
+        self.assertEqual(result["gearArt"], {"included": 0, "requested": 0})
+
     def test_streamed_manifest_matches_full_normalization(self):
         capture,items=fixture()
         items["999999"]={"displayProperties":{"name":"Unreferenced 文字"}, "unused":"x"*60}
@@ -75,6 +89,7 @@ class Refresh(unittest.TestCase):
             got=generate(source,"Hunter","Void","both",fixture_items=defs,art_fetch=art)
             missing=generate(source,"Hunter","Void","both",fixture_items=defs,art_fetch=lambda _: {})
         self.assertEqual(len(calls),1)
+        self.assertEqual(got["gearArt"], {"included": 2, "requested": 2})
         self.assertIn("art-301{background-image:url(data:image/png",got["html"])
         self.assertIn("art-400{background-image:url(data:image/png",got["html"])
         self.assertNotIn("/common/destiny2_content/icons/",got["html"])
