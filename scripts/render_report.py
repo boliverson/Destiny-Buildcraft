@@ -751,7 +751,7 @@ def expanded_flags(vault,views,roll_index,protection):
         flags[i]=[{**first,"hold":True,"protection_hold":True},other]
     return flags
 
-def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_detail=False,protection=None,*,hosted=False,art_by=None,art_images=None):
+def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_detail=False,protection=None,*,hosted=False,art_by=None,art_images=None,preview_markers=False):
     if d.get("vault_review") is not None and protection is None:
         protection=vault_build_guard.build_guard(d,None)
     ordered=sorted(d["builds"],key=display_order)
@@ -852,6 +852,8 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
         else:
             body=why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>'
             title=f'<div class="tags">{badges}</div><h2>{esc(b["name"])}</h2>'
+        if preview_markers:
+            body+=f'<!--equip-preview:{i}-->'
         initially_hidden=" hidden" if b.get("weapon_matrix_id") and not b.get("weapon_matrix_default") else ""
         elements[i]=f'<article class="build" id="setup-{i}"{initially_hidden}{choice} {attrs} data-situations="{situ}" style="--stripe:{COLORS[b["subclass"]]}">{title}{body}</article>'
     cards_html=[]
