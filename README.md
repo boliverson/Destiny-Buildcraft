@@ -6,6 +6,7 @@ Buildcraft recommends Destiny 2 builds from a private Bungie inventory snapshot 
 - [Quick start](START-HERE.md)
 - [Skill definition](SKILL.md)
 - [Current status and known limitations](STATUS.md)
+- [Release roadmap](ROADMAP.md)
 - [Release notes](CHANGELOG.md)
 - [Integrated round tracker](round-tracker/README.md)
 
@@ -16,6 +17,7 @@ From this directory, run:
 ```sh
 python3 -m unittest discover -s tests
 (cd round-tracker && npm test)
+node hosting/test-reports.mjs
 ```
 
 Use synthetic fixtures while developing. Keep real DIM exports, generated personal reports, loadout links, login details, OAuth secrets, and personal Site deployments out of Git.

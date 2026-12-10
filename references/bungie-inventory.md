@@ -4,9 +4,9 @@ Buildcraft reads Bungie inventory through the existing owner-only Site and OAuth
 
 ## Capture and generate a private report
 
-1. Use a verified owner-only Buildcraft Site running the feature branch. Configure the existing Bungie credentials and read authorization as described in [the Site instructions](../round-tracker/README.md). Leave `BUNGIE_CRUCIBLE_WRITES` off for read-only testing. Check that a signed-out Safari session cannot open the report or inventory endpoint.
+1. Use a verified owner-only Buildcraft Site running v43 or later. Configure the existing Bungie credentials and read authorization as described in [the Site instructions](../round-tracker/README.md). Leave `BUNGIE_CRUCIBLE_WRITES` off for read-only testing. Check that a signed-out Safari session cannot open the report or inventory endpoint.
 2. On iPhone or iPad, open the Site in Safari and expand **Read vault inventory (optional)**. Tap **Connect Bungie** if needed, then **Download ranking snapshot**. Check Safari Downloads or Files for `Buildcraft-Bungie-Inventory.json`. Keep the file in a private location. If Bungie asks you to reconnect, reconnect and download a fresh copy.
-3. On a trusted machine with Python, run the feature branch against the download. Change the class and subclass to match your character. The CLI downloads the public English item definitions identified by the capture, without sending the snapshot to Bungie.
+3. On a trusted machine with Python, run the v43 source against the download. Change the class and subclass to match your character. The CLI downloads the public English item definitions identified by the capture, without sending the snapshot to Bungie.
 
    ```sh
    python3 scripts/shortlist.py /path/to/private/Buildcraft-Bungie-Inventory.json \

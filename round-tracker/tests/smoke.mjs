@@ -21,9 +21,25 @@ r=await worker.fetch(req("/bungie/connect",{headers:user}),env);const loc=new UR
 const saved=global.fetch;
 try{
   let called=0;
-  global.fetch=async function(url,options){called++; assert.match(url,/oauth\/token/); assert.equal(options.method,"POST");return Response.json({access_token:"mock-secret",expires_in:3600})};
-  r=await worker.fetch(req("/bungie/return?code=example&state=wrong",{headers:{...user,cookie:stateCookie}}),env);assert.equal(called,0);assert.equal(r.headers.get("Location"),"/?bungie=failed");
+  global.fetch=async function(url,options){called++; assert.match(url,/oauth\/token/); assert.equal(options.method,"POST");assert.equal(options.redirect,"manual");assert.ok(options.signal instanceof AbortSignal);return Response.json({access_token:"mock-secret",expires_in:3600})};
+  r=await worker.fetch(req("/bungie/return?code=example&state=wrong",{headers:{...user,cookie:stateCookie}}),env);assert.equal(called,0);assert.equal(r.headers.get("Location"),"/?bungie=state_changed");
   r=await worker.fetch(req("/bungie/return?code=example&state="+loc.searchParams.get("state"),{headers:{...user,cookie:stateCookie}}),env);assert.equal(called,1);assert.equal(r.headers.get("Location"),"/?bungie=connected");
+  const callback=()=>worker.fetch(req("/bungie/return?code=example&state="+loc.searchParams.get("state"),{headers:{...user,cookie:stateCookie}}),env);
+  for(const [response,reason] of [
+    [new Response(null,{status:302,headers:{Location:"https://example.invalid/"}}),"token_redirect"],
+    [new Response("not JSON"),"token_format"],
+    [Response.json({error:"invalid_client",error_description:"never show this"},{status:400}),"invalid_client"],
+    [Response.json({error:"unknown",error_description:"never show this"},{status:400}),"token_rejected"],
+  ]){
+    let hits=0;
+    global.fetch=async (_url,options)=>{hits++;assert.equal(options.redirect,"manual");return response};
+    const result=await callback();
+    assert.equal(result.headers.get("Location"),"/?bungie="+reason);
+    assert.equal(hits,1);
+    assert.ok(!result.headers.getSetCookie().some(x=>x.startsWith("__Host-vault_session")));
+  }
+  global.fetch=async ()=>{throw new TypeError("synthetic network failure")};
+  assert.equal((await callback()).headers.get("Location"),"/?bungie=token_network");
   const sessionCookie=r.headers.getSetCookie().find(c=>c.startsWith("__Host-vault_session")).split(";")[0];assert.ok(!sessionCookie.includes("mock-secret"));
   global.fetch=async function(url,options){assert.equal(options.headers.Authorization,"Bearer mock-secret");return Response.json({ErrorCode:1,Response:url.includes("/User/")?{destinyMemberships:[{membershipId:"123",membershipType:3}]}:fixture})};
   r=await worker.fetch(req("/api/gear",{headers:{...user,cookie:sessionCookie}}),env);assert.equal(r.status,200);assert.equal((await r.json()).items.length,2);

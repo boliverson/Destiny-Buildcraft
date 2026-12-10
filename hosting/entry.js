@@ -18,14 +18,17 @@ const reportHeaders={...headers,
  "Content-Type":"text/html; charset=utf-8",
  "X-Robots-Tag":"noindex, nofollow",
  "Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"};
-let cachedReport, catalog;
+let cachedReport, catalog, cachedBungieReport;
+async function unpackReport(encoded){
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+ return new Response(stream).text();
+}
 async function reportMarkup(){
  if(!cachedReport){
-  const bytes=Uint8Array.from(atob(reportGzip),c=>c.charCodeAt(0));
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  cachedReport=(await new Response(stream).text())
+  cachedReport=(await unpackReport(reportGzip))
     .replace('<!--INTEGRATED_ROUNDS-->',roundPanel)
-    .replace('<section class="start">',inventory+'<section class="start">');
+    .replace('<section class="start">',(bungieReportGzip?'<p><a href="/bungie-builds">Builds from Bungie</a></p>':'')+inventory+'<section class="start">');
  }
  return cachedReport;
 }
@@ -36,6 +39,11 @@ export default {async fetch(req,env){
    return reply({error:"Sign into your private Buildcraft Site first."},"application/json",401);
  if(path==="/round-style.css"&&req.method==="GET")return reply(styles,"text/css");
  if(path==="/buildcraft-inventory.js"&&req.method==="GET")return reply(js.replace('const $=s=>document.querySelector(s);','const $=s=>document.getElementById("vault-snapshot-"+s.slice(1));'),"text/javascript");
+ if(path==="/bungie-builds"&&(req.method==="GET"||req.method==="HEAD")){
+   if(!bungieReportGzip)return new Response(null,{status:404,headers:reportHeaders});
+   if(req.method==="GET"&&!cachedBungieReport)cachedBungieReport=await unpackReport(bungieReportGzip);
+   return new Response(req.method==="HEAD"?null:cachedBungieReport,{headers:reportHeaders});
+ }
  if(path==="/"&&(req.method==="GET"||req.method==="HEAD"))
    return new Response(req.method==="HEAD"?null:await reportMarkup(),{headers:reportHeaders});
  if(path==="/api/crucible/prepare"&&req.method==="POST"){

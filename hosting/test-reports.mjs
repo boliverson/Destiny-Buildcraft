@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+const exec=promisify(execFile), dir=await mkdtemp(join(tmpdir(),'buildcraft-hosting-'));
+const path=(name)=>join(dir,name);
+const builder=fileURLToPath(new URL('./build.mjs',import.meta.url));
+const source=(kind,rows)=>`<html><head><meta content="style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri"></head><body><section class="start">${kind}</section><h2 id="crucible-title">Private Crucible</h2><script type="application/json" id="crucible-pool">${JSON.stringify(rows)}</script><noscript><p>Open in a browser with JavaScript to roll.</p></noscript></body></html>`;
+try{
+ await writeFile(path('hosting.json'),JSON.stringify({project_id:'synthetic-project'}));
+ await writeFile(path('tracked.html'),source('Synthetic tracked report',[{card:1,payload:{name:'synthetic'},label:'test'}]));
+ await writeFile(path('bungie.html'),source('Synthetic manual report',[{card:1,payload:null,manual:'Select Kinetic'}]));
+ const build=(...extra)=>exec(process.execPath,[builder,path('tracked.html'),path('hosting.json'),path('dist'),...extra]);
+ const readWorker=async()=>{
+  const source=await readFile(path('dist/server/index.js'));
+  return (await import('data:text/javascript;base64,'+source.toString('base64'))).default;
+ };
+ await build();
+ let worker=await readWorker();
+ const request=(path,owner=true,method='GET')=>worker.fetch(new Request('https://fixture.chatgpt.site'+path,{method,headers:owner?{'oai-authenticated-user-id':'fixture-owner'}:{}}),{});
+ assert.doesNotMatch(await (await request('/')).text(),/href="\/bungie-builds"/);
+ assert.equal((await request('/bungie-builds')).status,404);
+ await assert.rejects(build(path('tracked.html')),/manual setup mode/);
+ await build(path('bungie.html'));
+ worker=await readWorker();
+ const home=await (await request('/')).text();
+ assert.match(home,/href="\/bungie-builds"/);
+ assert.match(home,/Synthetic tracked report/);
+ assert.doesNotMatch(home,/Synthetic manual report/);
+ const denied=await request('/bungie-builds',false);
+ assert.equal(denied.status,401);assert.doesNotMatch(await denied.text(),/Synthetic manual report/);
+ const direct=await request('/bungie-builds');
+ assert.equal(direct.status,200);assert.equal(direct.headers.get('Cache-Control'),'no-store');
+ const html=await direct.text();
+ assert.match(html,/Synthetic manual report/);assert.match(html,/href="\/"/);
+ assert.doesNotMatch(html,/Synthetic tracked report|Track and return round gear/);
+ const head=await request('/bungie-builds',true,'HEAD');
+ assert.equal(head.status,200);assert.equal(await head.text(),'');
+ console.log('Optional Bungie report, separate tracked catalog, auth gate, and no-cache behavior passed.');
+}finally{await rm(dir,{recursive:true,force:true})}

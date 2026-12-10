@@ -29,8 +29,14 @@ async function seal(value,env,user,kind) {
   return enc(iv)+"."+enc(new Uint8Array(data))
 }
 async function unseal(token,env,user,kind) {try {const [a,b]=token.split(".");const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(a),additionalData:text.encode(kind+":"+user)},await key(env),dec(b));const v=JSON.parse(new TextDecoder().decode(data));return v.exp>Date.now()?v:null}catch{return null}}
+async function bungieFetch(url, options, timeout=12000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try{return await fetch(url,{...options,redirect:"manual",signal:controller.signal})}
+ finally{clearTimeout(timer)}
+}
 async function api(path,env,token) {
- const r=await fetch(BUNGIE+"/Platform"+path,{headers:{"X-API-Key":env.BUNGIE_API_KEY,...(token?{Authorization:"Bearer "+token}:{})},redirect:"error",signal:AbortSignal.timeout(12000)});
+ const r=await bungieFetch(BUNGIE+"/Platform"+path,{headers:{"X-API-Key":env.BUNGIE_API_KEY,...(token?{Authorization:"Bearer "+token}:{})}});
  if(r.status===401)throw Object.assign(new Error("Bungie sign-in expired. Reconnect to refresh your vault."),{status:401});
  if(!r.ok)throw Error("Bungie could not return that data right now.");
  const d=await r.json();
@@ -122,7 +128,7 @@ for(const id of ["type","query","goal"])$("#"+id).addEventListener("input",()=>{
 $("#next").onclick=()=>{page++;$("#copy-status").textContent="";render()};
 $("#previous").onclick=()=>{page--;$("#copy-status").textContent="";render()};
 $("#copy").onclick=async()=>{const box=$("#snapshot");try{await navigator.clipboard.writeText(box.value);$("#copy-status").textContent="Copied part "+(page+1)+". Paste it into a chat running Buildcraft."}catch{box.focus();box.select();$("#copy-status").textContent="Text selected. Use your phone’s Copy command."}};
-call("/api/status").then(r=>{setup(r);const state=new URLSearchParams(location.search).get("bungie");if(state){history.replaceState(null,"","/");$("#sync-status").textContent=state==="connected"?"Signed in. Tap Read my vault.":"Bungie sign-in didn’t complete. Reconnect and try again."}}).catch(()=>$("#connection").textContent="Could not check connection. You can still try sample gear.");
+call("/api/status").then(r=>{setup(r);const state=new URLSearchParams(location.search).get("bungie");if(state){history.replaceState(null,"","/");$("#sync-status").textContent=({connected:r.signed?"Signed in. Tap Download ranking snapshot.":"The sign-in finished but this browser did not return the session cookie.",state_missing:"The sign-in cookie was missing or expired. Start a new connection in this Safari tab.",state_changed:"A newer sign-in replaced this one. Connect once and finish in the same tab.",authorization:"Bungie returned without granting authorization.",invalid_client:"Bungie rejected the application credentials. Verify the Client ID and Client Secret belong to the same confidential app.",invalid_grant:"Bungie rejected the authorization code. Start a fresh connection once.",token_network:"The Buildcraft server could not reach the Bungie token endpoint.",token_redirect:"The Bungie token endpoint returned an unexpected redirect.",token_format:"The Bungie token endpoint returned an unreadable response.",token_rejected:"Bungie declined the token exchange.",failed:"Buildcraft could not complete the token exchange. Check the connection and retry."})[state]||"Unknown sign-in result."}}).catch(()=>$("#connection").textContent="Could not check connection. You can still try sample gear.");
 `;
 const CRUCIBLE_WRITE=env=>env.BUNGIE_CRUCIBLE_WRITES==="true";
 const LIFE=6*3600e3;
@@ -301,10 +307,20 @@ export default {async fetch(req,env,reportBuilds){
   if(method==="GET"&&path==="/bungie/return"){
    const state=await unseal(read(req,STATE),env,user,STATE), code=url.searchParams.get("code");
    const clear=[["Set-Cookie",cookie(STATE,"",0)]];
-   if(!state||state.state!==url.searchParams.get("state")||!code||url.searchParams.has("error"))return go("/?bungie=failed",clear);
-   const tr=await fetch(BUNGIE+"/platform/app/oauth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","X-API-Key":env.BUNGIE_API_KEY,Authorization:"Basic "+btoa(env.BUNGIE_CLIENT_ID+":"+env.BUNGIE_CLIENT_SECRET)},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:redirect}),redirect:"error",signal:AbortSignal.timeout(12000)});
-   const d=await tr.json();
-   if(!tr.ok||!d.access_token||!d.expires_in)return go("/?bungie=failed",clear);
+   if(!code||url.searchParams.has("error"))return go("/?bungie=authorization",clear);
+   if(!state)return go("/?bungie=state_missing",clear);
+   if(state.state!==url.searchParams.get("state"))return go("/?bungie=state_changed",clear);
+   let tr;
+   try{tr=await bungieFetch(BUNGIE+"/platform/app/oauth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","X-API-Key":env.BUNGIE_API_KEY,Authorization:"Basic "+btoa(env.BUNGIE_CLIENT_ID+":"+env.BUNGIE_CLIENT_SECRET)},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:redirect})});
+   }catch{return go("/?bungie=token_network",clear)}
+   if(tr.status>=300&&tr.status<400)return go("/?bungie=token_redirect",clear);
+   let d;
+   try{d=await tr.json()}catch{return go("/?bungie=token_format",clear)}
+   if(!d||typeof d!=="object")return go("/?bungie=token_format",clear);
+   if(!tr.ok||!d.access_token||!d.expires_in){
+    const reason=["invalid_client","invalid_grant"].includes(d.error)?d.error:"token_rejected";
+    return go("/?bungie="+reason,clear);
+   }
    const seconds=Math.min(3500,Number(d.expires_in));
    return go("/?bungie=connected",[...clear,["Set-Cookie",cookie(SESSION,await seal({token:d.access_token,exp:Date.now()+seconds*1000},env,user,SESSION),seconds)]]);
   }
