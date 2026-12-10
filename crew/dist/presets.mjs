@@ -1,0 +1,25 @@
+// Generic public examples. No account, vault, instance, or deployment data.
+export const builds=[
+ ['solar-precision','Hunter','Solar','PvE','Precision burst','Celestial Nighthawk','Golden Gun: Marksman','Healing Grenade',["Knock ’Em Down","On Your Mark"],['Reliable midrange primary','Precision special','Rocket or linear fusion'],'Save the Super for a clean critical hit, then use Heavy during the damage window.','Less forgiving when a boss hides its crit spot.'],
+ ['void-orbs','Hunter','Void','PvE','Orbs and invisibility',"Gyrfalcon’s Hauberk",'Shadowshot: Deadfall','Vortex Grenade',['Vanishing Step','Stylish Executioner'],['Midrange primary','Void rapid-fire weapon','Heavy that suits the encounter'],'Leave invisibility with a Void weapon ready, then use a matching Siphon for rapid kills.','Requires kills and time to pick up orbs.'],
+ ['stasis-control','Hunter','Stasis','PvE','Freeze and hold lanes','Mask of Fealty','Silence and Squall','Duskfield Grenade',['Touch of Winter','Grim Harvest'],['Midrange primary','Stasis special or close-range backup','Machine gun or rocket'],'Start from cover with Duskfield and Withering Blade. Save the Super for a clustered wave or a choke point.','Crowd-control first, not a claim of top boss damage.'],
+ ['solar-duels','Hunter','Solar','PvP','Midrange duels','Knucklehead Radar','Golden Gun: Deadshot','Healing Grenade',['On Your Mark',"Knock ’Em Down"],['Hand cannon','Shotgun','Rocket launcher'],'Play one angle at a time; save Healing Grenade for a reset and swap to the shotgun if pressed.','Weak into long sightlines against scouts or snipers.'],
+ ['void-angles','Hunter','Void','PvP','Flanks and resets','Knucklehead Radar','Spectral Blades','Suppressor Grenade',['Vanishing Step','Stylish Executioner'],['Pulse rifle','Sidearm','Machine gun'],'Use invisibility to change angles, not to repeat the same push. Keep the sidearm for a close escape.','Invisibility is positioning help, not protection.'],
+ ['stasis-zones','Hunter','Stasis','PvP','Zone control','Mask of Bakris','Silence and Squall','Duskfield Grenade',['Touch of Winter',"Winter’s Shroud"],['Primary for the map length','Fusion rifle','Rocket launcher'],'Drop Duskfield at an entry and keep the dodge for a second angle or disengage.','If the match bans an Exotic, swap to neutral armor.'],
+ ['solar-well','Warlock','Solar','PvE','Fireteam sustain','Boots of the Assembler','Well of Radiance','Healing Grenade',['Touch of Flame','Hellion'],['Midrange primary','Special for majors','Heavy suited to the phase'],'Use Healing Rift to help teammates from cover. Save Well for a planned hold or damage phase.','Support-first; don’t assume the Exotic triggers from Well itself.'],
+ ['void-devour','Warlock','Void','PvE','Ability sustain','Contraverse Hold','Nova Bomb: Cataclysm','Vortex Grenade',['Chaos Accelerant','Feed the Void'],['Special for majors','Void midrange primary','Rocket or machine gun'],'Charge Vortex Grenade from cover. Start Devour with a Void ability kill and keep it going with kills.','The loop slows down when there are few enemies.'],
+ ['arc-lock','Warlock','Arc','PvP','Hold a second angle','Getaway Artist','Stormtrance','Pulse Grenade',['Arc Soul','Electrostatic Mind'],['Pulse rifle','Shotgun','Rocket launcher'],'Use the Arc Soul to support a fight from cover. Save the shotgun for players pushing your rift or corner.','Don’t give up a safe cross-angle just to chase an Arc Soul hit.'],
+ ['titan-solar','Titan','Solar','PvE','Close-range sustain','Loreley Splendor Helm','Hammer of Sol','Healing Grenade',['Sol Invictus','Roaring Flames'],['Special for majors','Solar midrange primary','Machine gun'],'Use Throwing Hammer on targets you can safely approach. Use cover rather than waiting in the open for a Sunspot.','Little benefit from close-range tools when the fight is across a room.'],
+ ['titan-void','Titan','Void','PvP','Anchor a zone','Citan’s Ramparts','Ward of Dawn','Suppressor Grenade',['Bastion','Offensive Bulwark'],['Pulse rifle','Shotgun','Rocket launcher'],'Save the barricade for a contestable angle and keep a backup route when it breaks.','Check the room’s Exotic rules, and don’t rely on one barricade.'],
+ ['titan-arc','Titan','Arc','PvP','Close pressure','Dunemarchers','Thundercrash','Pulse Grenade',['Knockout','Touch of Thunder'],['Auto rifle','Shotgun','Heavy for the map'],'Leave cover with a plan to reach the next one. Use the grenade to discourage pursuit rather than forcing every fight.','Needs a shorter map or safe routes between lanes.'],
+].map(([id,cls,element,mode,title,exotic,superName,grenade,aspects,weapons,play,tradeoff])=>({id,cls,element,mode,title,exotic,superName,grenade,aspects,weapons,play,tradeoff}));
+
+export function filter(className='',mode=''){
+ return builds.filter(b=>(!className||b.cls===className)&&(!mode||b.mode===mode));
+}
+export function roll(pool, previous, random=Math.random){
+ if(!pool.length)return null;
+ const next=pool.length>1?pool.filter(b=>b.id!==previous):pool;
+ return next[Math.floor(random()*next.length)];
+}
+export function fromHash(hash){return builds.find(b=>'#roll='+b.id===hash)||null}

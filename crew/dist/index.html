@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101914">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Buildcraft Crew</title><meta name="description" content="Compare Destiny 2 starting points and share an exact Private Crucible roll. No sign-in or inventory needed.">
+<link rel="stylesheet" href="crew.css"><script type="module" src="crew.mjs"></script></head>
+<body><main>
+<header class="hero">
+  <p class="eyebrow"><span></span> DESTINY 2 / GROUP PLAY</p>
+  <h1>Buildcraft <em>Crew</em></h1>
+  <p>Compare a setup. Roll the next round. Send your crew the exact pick.</p>
+  <small>No sign-in. No vault data. Equip in Destiny yourself.</small>
+</header>
+<nav class="sections" aria-label="Jump to"><a href="#roller">Private Crucible</a><a href="#compare">Compare</a><a href="#builds">Browse</a></nav>
+<section class="box box-roll" id="roller">
+  <div class="heading"><div><p class="eyebrow">GAME NIGHT</p><h2>Private Crucible</h2></div><div class="mark" aria-hidden="true">⚄</div></div>
+  <p class="intro">By default, any PvE or PvP preset can land. Roll for a single player, then share the exact setup.</p>
+  <div class="controls"><label>Class<select id="rollClass"><option value="">Any class</option><option>Hunter</option><option>Titan</option><option>Warlock</option></select></label>
+  <label>Pool<select id="rollMode"><option value="">All builds</option><option>PvP</option><option>PvE</option></select></label>
+  <button class="primary" type="button" id="roll">Roll build</button></div>
+  <div id="rolled" hidden></div><p class="status" id="rollStatus" role="status"></p>
+  <button type="button" id="shareRoll" hidden>Share this roll</button>
+  <label id="copyBox" hidden>Copy this link<input id="copyLink" readonly></label>
+</section>
+<section class="box" id="compare">
+  <div class="heading"><div><p class="eyebrow">SIDE BY SIDE</p><h2>Compare two builds</h2></div><div class="mark" aria-hidden="true">◫</div></div>
+  <div class="controls"><label>Build A<select id="left"></select></label><label>Build B<select id="right"></select></label></div>
+  <div id="comparison" class="pair"></div>
+</section>
+<section class="box" id="builds">
+  <div class="heading"><div><p class="eyebrow">PICK A STARTING POINT</p><h2>Browse builds</h2></div><div class="mark" aria-hidden="true">▧</div></div>
+  <div class="controls"><label>Mode<select id="mode"><option value="">All modes</option><option>PvE</option><option>PvP</option></select></label>
+  <label>Class<select id="class"><option value="">All classes</option><option>Hunter</option><option>Titan</option><option>Warlock</option></select></label>
+  <button type="button" id="clear">Clear filters</button></div>
+  <p class="status" id="browseStatus" role="status"></p><div id="catalog" class="catalog"></div>
+</section>
+<noscript><p>Enable JavaScript to compare presets and roll builds.</p></noscript>
+<footer><p>Unofficial Destiny 2 companion. Starter setups, not vault rankings or measured DPS. Check your unlocks and the rules of your private match.</p><a href="https://www.bungie.net/7/en/News/Article/destiny_update_9_7_0" rel="noreferrer">Bungie sandbox reference</a></footer>
+</main></body></html>
