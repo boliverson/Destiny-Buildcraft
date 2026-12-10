@@ -158,7 +158,7 @@ async function inventorySnapshot(env, s) {
     [inventories,equipment].some(group=>Object.keys(group||{}).length!==ids.length||
       ids.some(id=>!Array.isArray(group?.[id]?.items))))
   throw Error("Bungie did not return complete vault, character and equipped inventory.");
- const copyItem=({itemHash,itemInstanceId,bucketHash,location,state})=>({itemHash,itemInstanceId,bucketHash,location,state});
+ const copyItem=({itemHash,itemInstanceId,bucketHash,location,state,transferStatus})=>({itemHash,itemInstanceId,bucketHash,location,state,transferStatus});
  return {format:"buildcraft-bungie-v1", capturedAt:new Date().toISOString(),
   manifest:{version:manifest.version,itemPath},
   vault:vault.map(copyItem),

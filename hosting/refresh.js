@@ -124,7 +124,12 @@ async function refreshBuilds(req,env,worker,fetchRank=fetch){
     || data.playerClass!==playerClass||data.subclass!==subclass||data.mode!==mode
     || ![data.weapons,data.armor,data.builds].every(n=>Number.isSafeInteger(n)&&n>=0)||data.builds===0)
    return err('The ranker returned an incomplete report.',502);
-  const {capturedAt,weapons,armor,builds,html}=data;
+  const {capturedAt,weapons,armor,builds}=data;
+  let html=data.html;
+  if(data.equipPreview){
+   try{html=attachEquipPreviews(data,new TextDecoder().decode(capture),playerClass)}
+   catch{/* Ranking and the manual report must remain usable if preview fails. */}
+  }
   return reply({capturedAt,weapons,armor,builds,html,playerClass,subclass,mode},'application/json',200);
  }catch{return err(controller.signal.aborted?'Ranking timed out. Try again shortly.':'Could not complete the refresh. Try again shortly.',controller.signal.aborted?504:502)}
  finally{clearTimeout(timer)}
