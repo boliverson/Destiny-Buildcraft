@@ -20,6 +20,10 @@ from service import app
 class Refresh(unittest.TestCase):
     def test_real_ranker_and_renderer_on_synthetic_inventory(self):
         capture,items=fixture()
+        for raw in items.values():
+            if raw.get("itemType") in (2, 3):
+                raw.update(equippable=True, allowActions=True, nonTransferrable=False)
+                raw["inventory"]["tierType"] = 5
         with tempfile.TemporaryDirectory() as folder:
             p=pathlib.Path(folder)
             profile=p/"profile.json"; manifest=p/"manifest.json"
@@ -32,6 +36,12 @@ class Refresh(unittest.TestCase):
         self.assertIn("PvE",result["html"]);self.assertIn("PvP",result["html"])
         self.assertIn("No clear recommendations",result["html"])
         self.assertNotIn(WEAPON_ID,result["html"])
+        inputs=result["equipPreview"]
+        self.assertEqual(len(inputs["recipes"]), result["builds"])
+        self.assertEqual({row["slot"] for row in inputs["recipes"][0]},
+                         {"Kinetic","Energy","Heavy","Helmet","Arms","Chest","Legs","Class item"})
+        self.assertEqual(set(inputs["definitions"]), {"301","302","303","400","401","402","403","404"})
+        self.assertEqual(result["html"].count("<!--equip-preview:"),result["builds"])
         self.assertNotIn("destinyitemmanager.com",result["html"])
 
     def test_streamed_manifest_matches_full_normalization(self):
