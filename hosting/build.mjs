@@ -22,13 +22,14 @@ inject("style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri","style-
 inject('</head>','<link rel="stylesheet" href="/round-style.css"></head>');
 inject('</body>','<script src="/buildcraft-inventory.js" type="module"></script></body>');
 // The old tracker modules are still unit-tested for reuse, but the app router does not expose them.
-const modules=await Promise.all(['artifact-sockets.js','rounds.js','rounds-ui.js','index.js'].map(
+const modules=await Promise.all(['artifact-sockets.js','rounds.js','equip-preview.js','rounds-ui.js','index.js'].map(
  name=>readFile(new URL('../round-tracker/worker/'+name,import.meta.url),'utf8')));
-const packed=modules.map(s=>s.replace(/^import .*from "\.\/.*";\s*$/gm,'').replace(/^export (?!default )/gm,'')
+const packed=modules.map(s=>s.replace(/^import .*from ['"]\.\/.*['"];\s*$/gm,'').replace(/^export (?!default )/gm,'')
  .replace(/^\{normalize\};\s*$/m,'').replace('export default {async fetch','const bungieWorker={async fetch')).join('\n');
 const payload='const reportGzip='+JSON.stringify(gzipSync(report,{level:9}).toString('base64'))+';\n';
 await mkdir(resolve(output,'server'),{recursive:true});
 await mkdir(resolve(output,'.openai'),{recursive:true});
+const preview=await readFile(new URL('./equip-preview.js',import.meta.url),'utf8');
 const refresh=await readFile(new URL('./refresh.js',import.meta.url),'utf8');
-await writeFile(resolve(output,'server/index.js'),packed+'\n'+refresh+'\n'+payload+await readFile(new URL('./entry.js',import.meta.url),'utf8'));
+await writeFile(resolve(output,'server/index.js'),packed+'\n'+preview+'\n'+refresh+'\n'+payload+await readFile(new URL('./entry.js',import.meta.url),'utf8'));
 await writeFile(resolve(output,'.openai/hosting.json'),JSON.stringify(manifest,null,2)+'\n');
