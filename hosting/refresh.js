@@ -9,8 +9,10 @@ const refreshPanel=`
   <label>Mode <select id="refresh-mode"><option value="both">PvE and PvP</option><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>
  </div>
  <div class="refresh-actions"><button type="button" id="refresh-run" disabled>Refresh and build</button>
+ <button type="button" id="refresh-stop" hidden>Stop after this subclass</button>
  <a href="/bungie/connect" id="refresh-connect" hidden>Connect Bungie</a></div>
  <p id="refresh-status" role="status" aria-live="polite"></p>
+ <label id="refresh-results-label" hidden>Show finished subclass <select id="refresh-results"></select></label>
  <p id="refresh-freshness" hidden></p>
  <iframe id="refresh-report" title="Fresh private builds" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
  <noscript><p>Enable JavaScript to update builds here, or use the saved report below.</p></noscript>
@@ -29,49 +31,102 @@ const by=id=>document.getElementById('refresh-'+id);
 const run=by('run'),status=by('status'),frame=by('report'),fresh=by('freshness'),connect=by('connect');
 if(run&&status&&frame&&fresh&&connect){
   run.disabled=false;
-  let previous,url;
-  run.addEventListener('click',async()=>{
-    if(run.disabled)return;
-    run.disabled=true;
-    connect.hidden=true;
-    status.textContent=by('subclass').value==='all'
-      ?'Reading Bungie inventory once, then ranking all subclasses. This takes longer…'
-      :'Reading Bungie inventory and ranking builds…';
-    if(previous)fresh.textContent=previous.display+' · Updating';
+  let previous,url, stopping=false;
+  const resultPicker=by('results'), resultLabel=by('results-label'), stop=by('stop');
+  let results=new Map();
+  const show=(data,change='')=>{
+    const newUrl=URL.createObjectURL(new Blob([data.html],{type:'text/html'}));
+    const oldUrl=url;url=newUrl;frame.src=url;frame.hidden=false;
+    if(oldUrl)URL.revokeObjectURL(oldUrl);
+    const scope=data.subclass+' '+data.playerClass;
+    previous={weapons:data.weapons,armor:data.armor,display:scope+' · Captured '+new Date(data.capturedAt).toLocaleString()
+      +' · '+data.weapons+' weapons, '+data.armor+' armor'+change
+      +(data.gearArt?.included===0?' · Gear pictures unavailable':'')};
+    fresh.hidden=false;fresh.textContent=previous.display;
+  };
+  const showOptions=selected=>{
+    if(!resultPicker||!resultLabel)return;
+    resultPicker.replaceChildren(...Array.from(results.keys(),sub=>{
+      const option=document.createElement('option');option.value=sub;option.textContent=sub;return option;
+    }));
+    resultLabel.hidden=results.size===0;
+    if(selected)resultPicker.value=selected;
+  };
+  resultPicker?.addEventListener('change',()=>{
+    const data=results.get(resultPicker.value);if(data)show(data);
+  });
+  stop?.addEventListener('click',()=>{
+    stopping=true;stop.disabled=true;
+    status.textContent='Stopping after the current subclass. Finished results will stay available.';
+  });
+  async function requestReport(choices){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),115000);
     try{
-      const choices={playerClass:by('class').value,subclass:by('subclass').value,mode:by('mode').value};
       const response=await fetch('/api/refresh-builds',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(choices),cache:'no-store',signal:controller.signal});
       if(!response.ok){
         if(response.status===401)connect.hidden=false;
         let msg='Could not refresh builds right now.';
         try{const body=await response.json();if(typeof body.error==='string')msg=body.error}catch{}
-        throw new Error(msg);
+        const failure=new Error(msg);failure.status=response.status;throw failure;
       }
-      const data=await response.json(), time=new Date(data.capturedAt);
-      if(!Number.isFinite(time.getTime())||typeof data.html!=='string')throw new Error('The ranker returned an incomplete report.');
-      const newUrl=URL.createObjectURL(new Blob([data.html],{type:'text/html'}));
-      const oldUrl=url;url=newUrl;frame.src=url;frame.hidden=false;
-      if(oldUrl)URL.revokeObjectURL(oldUrl);
-      let change='';
-      if(previous){
-        const w=data.weapons-previous.weapons,a=data.armor-previous.armor;
-        const signed=n=>n>0?'+'+n:String(n);
-        change=w||a?' · Change: '+signed(w)+' weapons, '+signed(a)+' armor':' · Inventory counts unchanged';
+      const data=await response.json();
+      if(!Number.isFinite(Date.parse(data.capturedAt))||typeof data.html!=='string'||
+         data.subclass!==choices.subclass||data.playerClass!==choices.playerClass||data.mode!==choices.mode)
+        throw new Error('The ranker returned an incomplete report.');
+      return data;
+    }finally{clearTimeout(timeout);}
+  }
+  const reason=error=>error.name==='AbortError'?'Refresh timed out.':error.message;
+  run.addEventListener('click',async()=>{
+    if(run.disabled)return;
+    run.disabled=true;connect.hidden=true;
+    const choices={playerClass:by('class').value,subclass:by('subclass').value,mode:by('mode').value};
+    if(previous)fresh.textContent=previous.display+' · Updating';
+    try{
+      if(choices.subclass!=='all'){
+        status.textContent='Reading Bungie inventory and ranking builds…';
+        const data=await requestReport(choices);
+        let change='';
+        if(previous){
+          const w=data.weapons-previous.weapons,a=data.armor-previous.armor;
+          const signed=n=>n>0?'+'+n:String(n);
+          change=w||a?' · Change: '+signed(w)+' weapons, '+signed(a)+' armor':' · Inventory counts unchanged';
+        }
+        results.clear();showOptions();show(data,change);
+        status.textContent=data.builds+' updated setups · '+data.subclass+' '+data.playerClass+'.';
+        return;
       }
-      previous={...data,html:undefined,display:'Captured '+time.toLocaleString()+' · '+data.weapons+' weapons, '+data.armor+' armor'+change};
-      fresh.hidden=false;fresh.textContent=previous.display;
-      const scope=data.subclass==='all'?'All subclasses · '+data.playerClass:data.subclass+' '+data.playerClass;
-      const missing=data.subclass==='all'&&Array.isArray(data.subclasses)?['Solar','Arc','Void','Stasis','Strand','Prismatic'].filter(s=>!data.subclasses.includes(s)):[];
-      status.textContent=data.builds+' updated setups · '+scope+'.'
-        +(missing.length?' No complete build for '+missing.join(', ')+'.':'')
-        +(data.gearArt?.included===0?' Gear pictures weren’t available for this refresh.':'');
+      stopping=false;
+      if(stop){stop.hidden=false;stop.disabled=false;}
+      const order=['Void','Solar','Arc','Stasis','Strand','Prismatic'];
+      const finished=new Map(), failures=[];
+      for(const [i,subclass] of order.entries()){
+        if(stopping)break;
+        status.textContent='Ranking '+subclass+' ('+(i+1)+' of '+order.length+'). '+finished.size+' ready. Keep this tab open.';
+        try{
+          const report=await requestReport({...choices,subclass});
+          const first=finished.size===0;
+          finished.set(subclass,report);
+          const selected=first?subclass:resultPicker?.value;
+          results=finished;showOptions(selected);
+          if(first)show(report);
+        }catch(error){
+          failures.push(subclass+': '+reason(error));
+          if(error.status===401||error.status===403)break;
+        }
+      }
+      const kept=finished.size?' Pick a finished subclass above.':previous?' Showing the last successful refresh.':' Your saved report below is unchanged.';
+      status.textContent=(stopping?'Stopped. ':'')+finished.size+' of '+order.length+' subclasses ready.'
+        +(failures.length?' '+failures.join(' '):'')+kept;
+      if(!finished.size&&previous)fresh.textContent=previous.display+' · Not refreshed';
     }catch(error){
-      const why=error.name==='AbortError'?'Refresh timed out.':error.message;
-      status.textContent=why+(previous?' Showing the last successful refresh.':' Your saved report below is unchanged.');
+      status.textContent=reason(error)+(previous?' Showing the last successful refresh.':' Your saved report below is unchanged.');
       if(previous)fresh.textContent=previous.display+' · Not refreshed';
-    }finally{clearTimeout(timeout);run.disabled=false;}
+    }finally{
+      if(stop)stop.hidden=true;
+      run.disabled=false;
+    }
   });
 }
 `;
