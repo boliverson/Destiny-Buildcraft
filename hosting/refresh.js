@@ -5,7 +5,7 @@ const refreshPanel=`
  <p>Rank your current Bungie inventory here. No files to move and no gear changes.</p>
  <div class="refresh-options">
   <label>Class <select id="refresh-class"><option>Hunter</option><option>Titan</option><option>Warlock</option></select></label>
-  <label>Subclass <select id="refresh-subclass"><option>Solar</option><option>Arc</option><option selected>Void</option><option>Stasis</option><option>Strand</option><option>Prismatic</option></select></label>
+  <label>Subclass <select id="refresh-subclass"><option>Solar</option><option>Arc</option><option selected>Void</option><option>Stasis</option><option>Strand</option><option>Prismatic</option><option value="all">All subclasses</option></select></label>
   <label>Mode <select id="refresh-mode"><option value="both">PvE and PvP</option><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>
  </div>
  <div class="refresh-actions"><button type="button" id="refresh-run" disabled>Refresh and build</button>
@@ -34,7 +34,9 @@ if(run&&status&&frame&&fresh&&connect){
     if(run.disabled)return;
     run.disabled=true;
     connect.hidden=true;
-    status.textContent='Reading Bungie inventory and ranking builds…';
+    status.textContent=by('subclass').value==='all'
+      ?'Reading Bungie inventory once, then ranking all subclasses. This takes longer…'
+      :'Reading Bungie inventory and ranking builds…';
     if(previous)fresh.textContent=previous.display+' · Updating';
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),115000);
     try{
@@ -60,7 +62,11 @@ if(run&&status&&frame&&fresh&&connect){
       }
       previous={...data,html:undefined,display:'Captured '+time.toLocaleString()+' · '+data.weapons+' weapons, '+data.armor+' armor'+change};
       fresh.hidden=false;fresh.textContent=previous.display;
-      status.textContent=data.builds+' updated setups · '+data.subclass+' '+data.playerClass+'.';
+      const scope=data.subclass==='all'?'All subclasses · '+data.playerClass:data.subclass+' '+data.playerClass;
+      const missing=data.subclass==='all'&&Array.isArray(data.subclasses)?['Solar','Arc','Void','Stasis','Strand','Prismatic'].filter(s=>!data.subclasses.includes(s)):[];
+      status.textContent=data.builds+' updated setups · '+scope+'.'
+        +(missing.length?' No complete build for '+missing.join(', ')+'.':'')
+        +(data.gearArt?.included===0?' Gear pictures weren’t available for this refresh.':'');
     }catch(error){
       const why=error.name==='AbortError'?'Refresh timed out.':error.message;
       status.textContent=why+(previous?' Showing the last successful refresh.':' Your saved report below is unchanged.');
@@ -101,7 +107,7 @@ async function refreshBuilds(req,env,worker,fetchRank=fetch){
  let options;
  try{options=JSON.parse(new TextDecoder().decode(await cappedRead(req.body,2048)))}catch{return err('Choose a class, subclass and mode.',400)}
  const {playerClass,subclass,mode}=options||{};
- if(!['Hunter','Titan','Warlock'].includes(playerClass)||!['Solar','Arc','Void','Stasis','Strand','Prismatic'].includes(subclass)||!['pve','pvp','both'].includes(mode))
+ if(!['Hunter','Titan','Warlock'].includes(playerClass)||!['Solar','Arc','Void','Stasis','Strand','Prismatic','all'].includes(subclass)||!['pve','pvp','both'].includes(mode))
   return err('Choose a class, subclass and mode.',400);
  const snapshotReq=new Request(new URL('/api/inventory-snapshot',req.url),{headers:{
   'oai-authenticated-user-id':req.headers.get('oai-authenticated-user-id')||'','cookie':req.headers.get('cookie')||''
@@ -117,6 +123,7 @@ async function refreshBuilds(req,env,worker,fetchRank=fetch){
     'X-Buildcraft-Subclass':subclass,'X-Buildcraft-Mode':mode},body:capture});
   if(remote.status===504)return err('Ranking timed out. Try again shortly.',504);
   if(remote.status===503)return err('The ranker is busy. Try again shortly.',503);
+  if(remote.status===400&&subclass==='all')return err('The ranking service must be updated for All subclasses. You can still choose one subclass.',503);
   if(!remote.ok)return err('Could not generate builds from this capture.',502);
   const data=JSON.parse(new TextDecoder().decode(await cappedRead(remote.body,6*1024*1024)));
   const age=Date.now()-Date.parse(data?.capturedAt);
@@ -130,7 +137,11 @@ async function refreshBuilds(req,env,worker,fetchRank=fetch){
    try{html=attachEquipPreviews(data,new TextDecoder().decode(capture),playerClass)}
    catch{/* Ranking and the manual report must remain usable if preview fails. */}
   }
-  return reply({capturedAt,weapons,armor,builds,html,playerClass,subclass,mode},'application/json',200);
+  const extra={};
+  if(Array.isArray(data.subclasses))extra.subclasses=['Solar','Arc','Void','Stasis','Strand','Prismatic'].filter(s=>data.subclasses.includes(s));
+  if(Number.isSafeInteger(data.gearArt?.included)&&data.gearArt.included>=0&&data.gearArt.included<=56)
+   extra.gearArt={included:data.gearArt.included};
+  return reply({capturedAt,weapons,armor,builds,html,playerClass,subclass,mode,...extra},'application/json',200);
  }catch{return err(controller.signal.aborted?'Ranking timed out. Try again shortly.':'Could not complete the refresh. Try again shortly.',controller.signal.aborted?504:502)}
  finally{clearTimeout(timer)}
 }
