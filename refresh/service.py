@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from socketserver import ThreadingMixIn
 from tempfile import TemporaryDirectory, gettempdir
 import threading
-from wsgiref.simple_server import WSGIRequestHandler, make_server
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 HERE = Path(__file__).resolve().parent
 MAX_INPUT = 12 * 1024 * 1024
@@ -39,11 +40,11 @@ def app(secret, runner=run_rank):
         def send(status,content):
             body=json.dumps(content,separators=(",",":")).encode()
             start(status,[("Content-Type","application/json"),("Cache-Control","no-store"),
-                          ("X-Content-Type-Options","nosniff"),("Content-Length",str(len(body)))])
+                          ("X-Content-Type-Options","nosniff"),("X-Buildcraft-Ranker","1"),("Content-Length",str(len(body)))])
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         if route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
         auth=environ.get("HTTP_AUTHORIZATION","").encode("utf-8")
@@ -76,6 +77,33 @@ def app(secret, runner=run_rank):
     return serve
 
 
+class ResponsiveServer(ThreadingMixIn, WSGIServer):
+    # A ranking subprocess must not stop the parent from accepting health
+    # checks or quickly rejecting a second ranking request.
+    daemon_threads = True
+    request_queue_size = 32
+
+    def __init__(self, *args, **kwargs):
+        self.connections = threading.BoundedSemaphore(8)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, address):
+        if not self.connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except BaseException:
+            self.connections.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.connections.release()
+
+
 class QuietHandler(WSGIRequestHandler):
     # Never log request headers, captures, report content, or instance IDs.
     def log_message(self,*args):
@@ -91,5 +119,5 @@ if __name__=="__main__":
     application=app(os.environ.get("BUILDCRAFT_RANK_TOKEN"))
     with make_server(os.environ.get("BUILDCRAFT_RANK_BIND","127.0.0.1"),
                      int(os.environ.get("PORT","8080")),application,
-                     handler_class=QuietHandler) as server:
+                     server_class=ResponsiveServer, handler_class=QuietHandler) as server:
         server.serve_forever()
