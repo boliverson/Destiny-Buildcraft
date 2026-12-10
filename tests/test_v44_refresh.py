@@ -6,6 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import threading
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from wsgiref.simple_server import make_server
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"refresh"))
@@ -15,7 +19,7 @@ from manifest_stream import selected_items
 from manifest_cache import public_manifest
 from public_art import thumbnails
 from inventory import normalize_bungie
-from service import app
+from service import app, QuietHandler, ResponsiveServer
 
 
 class Refresh(unittest.TestCase):
@@ -102,6 +106,45 @@ class Refresh(unittest.TestCase):
                 self.assertEqual(selected_items(source, capture), original)
             self.assertEqual(len(list(cache.iterdir())), 1)
             self.assertEqual(next(cache.glob("*.json")).read_bytes(), payload)
+
+    def test_health_is_available_during_rank_and_second_rank_does_not_overlap(self):
+        started = threading.Event()
+        release = threading.Event()
+        token = "synthetic-secret".ljust(32, "-")
+        results = []
+        def runner(*_):
+            started.set()
+            if not release.wait(8):
+                raise RuntimeError("Test failed to release rank")
+            return {"finished": True}
+        with make_server("127.0.0.1", 0, app(token, runner), server_class=ResponsiveServer,
+                         handler_class=QuietHandler) as server:
+            serving = threading.Thread(target=server.serve_forever, daemon=True)
+            serving.start()
+            origin = f"http://127.0.0.1:{server.server_port}"
+            def rank():
+                r = Request(origin+"/v44/rank", data=b"{}", headers={
+                    "Content-Type":"application/json","Authorization":"Bearer "+token,
+                    "X-Buildcraft-Class":"Hunter","X-Buildcraft-Subclass":"Void","X-Buildcraft-Mode":"both"})
+                with urlopen(r, timeout=7) as response:
+                    results.append(json.load(response))
+            first = threading.Thread(target=rank, daemon=True)
+            first.start()
+            try:
+                self.assertTrue(started.wait(4))
+                with urlopen(origin+"/healthz", timeout=2) as response:
+                    self.assertTrue(json.load(response)["concurrentHealthChecks"])
+                    self.assertEqual(response.headers.get("X-Buildcraft-Ranker"), "1")
+                with self.assertRaises(HTTPError) as rejected:
+                    rank()
+                self.assertEqual(rejected.exception.code, 503)
+                self.assertFalse(results)
+            finally:
+                release.set()
+                first.join(6)
+                server.shutdown()
+                serving.join(3)
+            self.assertEqual(results, [{"finished": True}])
 
     def test_exact_manifest_weapon_and_armor_art_embeds_without_account_data(self):
         capture,items=fixture()
