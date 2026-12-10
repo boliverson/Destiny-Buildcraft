@@ -1,5 +1,10 @@
 # Changelog
 
+## Fresh reports across all subclasses
+- Rank all six subclasses for the selected class and mode from one private Bungie capture.
+- Give Bungie artwork more time to arrive, show when none loaded, and add a public non-sensitive ranker capability check.
+
+
 ## v45 read-only preview in fresh builds
 - Inspect the selected build’s exact weapons and armor, current location, and whether setup would require a move. If any copy cannot be verified, or multiple characters of that class exist, show the blocker instead.
 - Keep instance IDs, transfer instructions, and the profile on the server. No new Bungie permissions or gear actions.
