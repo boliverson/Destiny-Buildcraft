@@ -1,0 +1,10 @@
+{
+  "name": "buildcraft-vault-scout-template",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "test": "node tests/smoke.mjs && node tests/rounds.mjs && node tests/wildcard.mjs"
+  }
+}

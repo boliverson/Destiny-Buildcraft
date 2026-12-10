@@ -1,0 +1,18 @@
+# Changelog
+
+## v42 · 2026-12-10
+- Moved round tracking, gear returns, and optional live inventory reading into the same private Buildcraft web app.
+- Tracked rolls use the report already on screen, without a file upload. Quick roll and copy-to-DIM still work without Bungie sign-in.
+- Added test coverage for hosted identity gating and actual embedded roll selection. Live transfers remain off until the owner authorizes Bungie.
+
+## v41 · 2026-12-10
+- Renamed the secondary Private Crucible action to **Open in DIM**. It keeps the picked loadout and opens a fresh tab.
+- Added **Copy DIM link** and **Import help** for manual import of the same roll.
+- Confirmed desktop Chrome behavior; direct handoff on iPhone remains unresolved.
+
+## v40
+- Prepared the roll URL before tap and persisted the picked loadout for reopening.
+- Added Vault Scout's Reset round gear flow and checked it with mock inventories.
+
+## v39
+- Added owned, compatible same-slot weapon substitutes when recommended gear was missing. Kept partial DIM imports and preserved all three weapon pickers.

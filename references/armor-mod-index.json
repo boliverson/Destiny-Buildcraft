@@ -1,0 +1,441 @@
+{
+  "manifest": "245114.26.10.13.2000-1-bnet.66137",
+  "source": "https://www.bungie.net/Platform/Destiny2/Manifest/",
+  "mods": {
+    "Arc Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 450381139
+    },
+    "Arc Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2059068466
+    },
+    "Arc Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 4294909663
+    },
+    "Arc Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 1125523126
+    },
+    "Arc Resistance": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 953234331
+    },
+    "Arc Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 534479613
+    },
+    "Arc Siphon": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 2724068510
+    },
+    "Arc Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 967052942
+    },
+    "Arc Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 1834163303
+    },
+    "Better Already": {
+      "slot": "Legs",
+      "cost": 1,
+      "hash": 2194294579
+    },
+    "Bolstering Detonation": {
+      "slot": "Arms",
+      "cost": 2,
+      "hash": 3726719281
+    },
+    "Bomber": {
+      "slot": "Class item",
+      "cost": 1,
+      "hash": 4188291233
+    },
+    "Class Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 4204488676
+    },
+    "Concussive Dampener": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 3719981603
+    },
+    "Distribution": {
+      "slot": "Class item",
+      "cost": 3,
+      "hash": 4039026690
+    },
+    "Firepower": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2485657760
+    },
+    "Grenade Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 1435557120
+    },
+    "Health Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 1180408010
+    },
+    "Heavy Ammo Finder": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 554409585
+    },
+    "Heavy Handed": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2447449706
+    },
+    "Kinetic Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 2407398462
+    },
+    "Kinetic Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2076329105
+    },
+    "Kinetic Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 3573031954
+    },
+    "Kinetic Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2586562813
+    },
+    "Kinetic Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 1097608874
+    },
+    "Kinetic Siphon": {
+      "slot": "Helmet",
+      "cost": 2,
+      "hash": 1388734897
+    },
+    "Kinetic Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 2467203039
+    },
+    "Kinetic Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 14520248
+    },
+    "Melee Damage Resistance": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 1763668984
+    },
+    "Melee Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 4287799666
+    },
+    "Minor Class Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 1237786518
+    },
+    "Minor Grenade Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 4021790309
+    },
+    "Minor Health Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 2532323436
+    },
+    "Minor Melee Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 2639422088
+    },
+    "Minor Super Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 350061697
+    },
+    "Minor Weapons Mod": {
+      "slot": "General",
+      "cost": 1,
+      "hash": 1703647492
+    },
+    "Outreach": {
+      "slot": "Class item",
+      "cost": 1,
+      "hash": 4160037471
+    },
+    "Powerful Attraction": {
+      "slot": "Class item",
+      "cost": 2,
+      "hash": 11126525
+    },
+    "Reaper": {
+      "slot": "Class item",
+      "cost": 3,
+      "hash": 40751621
+    },
+    "Recuperation": {
+      "slot": "Legs",
+      "cost": 1,
+      "hash": 4087056174
+    },
+    "Sniper Damage Resistance": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 707237917
+    },
+    "Solar Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 2526773280
+    },
+    "Solar Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 3067648983
+    },
+    "Solar Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 3775916472
+    },
+    "Solar Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 1079896271
+    },
+    "Solar Resistance": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 3194530172
+    },
+    "Solar Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 688956976
+    },
+    "Solar Siphon": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 4255093903
+    },
+    "Solar Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 2719698929
+    },
+    "Solar Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 2319885414
+    },
+    "Special Ammo Finder": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 2595839237
+    },
+    "Stasis Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 3462414552
+    },
+    "Stasis Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 193878019
+    },
+    "Stasis Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 335129856
+    },
+    "Stasis Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 2793548555
+    },
+    "Stasis Resistance": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 638704972
+    },
+    "Stasis Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 2734674728
+    },
+    "Stasis Siphon": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 837201397
+    },
+    "Stasis Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 721001747
+    },
+    "Stasis Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 2921714558
+    },
+    "Strand Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 4287822553
+    },
+    "Strand Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 3323910164
+    },
+    "Strand Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 3581696649
+    },
+    "Strand Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 4244246940
+    },
+    "Strand Resistance": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 2959732323
+    },
+    "Strand Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 2257238439
+    },
+    "Strand Siphon": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 3926119246
+    },
+    "Strand Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 3000428062
+    },
+    "Strand Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 3112965625
+    },
+    "Super Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 2724608735
+    },
+    "Time Dilation": {
+      "slot": "Class item",
+      "cost": 3,
+      "hash": 1755737153
+    },
+    "Unflinching Arc Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 319908131
+    },
+    "Unflinching Kinetic Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 1262438062
+    },
+    "Unflinching Solar Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 1553790504
+    },
+    "Unflinching Stasis Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 2959504464
+    },
+    "Unflinching Strand Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 3979621113
+    },
+    "Unflinching Void Aim": {
+      "slot": "Chest",
+      "cost": 3,
+      "hash": 3437323171
+    },
+    "Void Ammo Generation": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 1669792723
+    },
+    "Void Dexterity": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 467550918
+    },
+    "Void Holster": {
+      "slot": "Legs",
+      "cost": 2,
+      "hash": 2452545487
+    },
+    "Void Loader": {
+      "slot": "Arms",
+      "cost": 3,
+      "hash": 3980769162
+    },
+    "Void Resistance": {
+      "slot": "Chest",
+      "cost": 2,
+      "hash": 3410844187
+    },
+    "Void Scavenger": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 802695661
+    },
+    "Void Siphon": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 2773358872
+    },
+    "Void Targeting": {
+      "slot": "Helmet",
+      "cost": 3,
+      "hash": 1589556860
+    },
+    "Void Weapon Surge": {
+      "slot": "Legs",
+      "cost": 3,
+      "hash": 3467460423
+    },
+    "Weapons Mod": {
+      "slot": "General",
+      "cost": 3,
+      "hash": 4183296050
+    }
+  }
+}

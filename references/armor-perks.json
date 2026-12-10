@@ -1,0 +1,256 @@
+{
+  "Twofold Crown": [
+    {
+      "pieces": 2,
+      "name": "Crook and Flail",
+      "trigger": "Pick up an ammo brick",
+      "effect": "Direct heal",
+      "role": "ammo-heal",
+      "source": "https://www.light.gg/db/items/2116325413/twofold-crown-grasps/"
+    },
+    {
+      "pieces": 4,
+      "name": "Gift of Sight",
+      "trigger": "Primary-ammo weapon final blows",
+      "effect": "Briefly improves radar resolution",
+      "role": "situational-utility",
+      "source": "https://www.light.gg/db/items/2116325413/twofold-crown-grasps/"
+    }
+  ],
+  "Pantheos Resplendent": [
+    {
+      "pieces": 2,
+      "name": "Well Prepared",
+      "trigger": "Pick up ammo; maintain Armor Charge",
+      "effect": "Ammo grants Armor Charge; held charges grant a temporary bonus to the Health stat, not a stated direct heal",
+      "role": "ammo-health-stat",
+      "source": "https://www.light.gg/db/items/176521975/pantheos-resplendent-strides/"
+    }
+  ],
+  "Crystocrene": [
+    {
+      "pieces": 2,
+      "name": "Resupply",
+      "trigger": "Get a final blow after a lull in combat",
+      "effect": "Creates an Orb of Power and adds ammo progress",
+      "role": "orb-create",
+      "source": "https://www.light.gg/db/items/492357704/crystocrene-cowl/"
+    },
+    {
+      "pieces": 4,
+      "name": "From the Storm",
+      "trigger": "Stay out of combat then re-enter",
+      "effect": "Builds Frost Armor while you are out of combat; check mode restrictions",
+      "role": "survival",
+      "source": "https://www.light.gg/db/items/492357704/crystocrene-cowl/"
+    }
+  ],
+  "Exodus Down": [
+    {
+      "pieces": 2,
+      "name": "Emergency Electromagnet",
+      "trigger": "Shields break with nearby eligible drops",
+      "effect": "Collects nearby orbs and ammo bricks without creating them",
+      "role": "pickup",
+      "source": "https://www.bungie.net/7/en/News/Article/dev_insights_abilities_armor_preview"
+    },
+    {
+      "pieces": 4,
+      "name": "Repurposed Charge",
+      "trigger": "Gain, lose or spend Armor Charge",
+      "effect": "Heals and briefly grants damage reduction",
+      "role": "charge-heal",
+      "source": "https://www.bungie.net/7/en/News/Article/dev_insights_abilities_armor_preview"
+    }
+  ],
+  "Vault of Glass": [
+    {
+      "pieces": 2,
+      "name": "Radiolaria Breach",
+      "trigger": "Pick up an orb, then have your shields break",
+      "effect": "Temporary Health stat bonus and radiolaria burst; does not create or collect an orb",
+      "role": "temporary-stat",
+      "source": "https://www.light.gg/db/items/656307180/prime-zealot-mask/"
+    },
+    {
+      "pieces": 4,
+      "name": "Collective Power",
+      "trigger": "Sustain damage while a subclass buff is active",
+      "effect": "Creates an Orb of Power; check which buffs and hits count",
+      "role": "orb-create",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Smoke Jumper": [
+    {
+      "pieces": 2,
+      "name": "Ride Together, Die Together",
+      "trigger": "Pick up an Orb of Power",
+      "effect": "Brief damage resistance; does not create an orb",
+      "role": "survival",
+      "source": "https://www.bungie.net/7/en/News/Article/dev_insights_abilities_armor_preview"
+    }
+  ],
+  "Ferropotent": [
+    {
+      "pieces": 2,
+      "name": "Rapid Repair",
+      "trigger": "Shields begin to regenerate",
+      "effect": "Brief flinch resistance and damage resistance",
+      "role": "survival",
+      "source": "https://help.bungie.net/hc/en-us/articles/50100493304468--13-Monument-of-Triumph-FAQ"
+    },
+    {
+      "pieces": 4,
+      "name": "Built from Scratch",
+      "trigger": "Get weapon kills while relevant reserves are low",
+      "effect": "Accelerates ammo generation; depends on weapon ammo type",
+      "role": "ammo",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Triumphal Anthem": [
+    {
+      "pieces": 2,
+      "name": "Scoot to Loot",
+      "trigger": "Slide near ammo",
+      "effect": "Collects nearby ammo and boosts handling and reload briefly",
+      "role": "pickup",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    },
+    {
+      "pieces": 4,
+      "name": "Shoot to Scoot",
+      "trigger": "Deal weapon damage, then slide",
+      "effect": "Temporarily improves sliding; adds resistance while sliding",
+      "role": "survival",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Disaster Corps Set": [
+    {
+      "pieces": 2,
+      "name": "Pleas Heard",
+      "trigger": "Reload an auto rifle, scout rifle or sidearm after a kill",
+      "effect": "Restores health gradually until combat resumes",
+      "role": "survival",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Bushido": [
+    {
+      "pieces": 2,
+      "name": "Iaido",
+      "trigger": "Get a final blow soon after drawing or reloading a weapon",
+      "effect": "Direct healing; needs an available target",
+      "role": "kill-heal",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    },
+    {
+      "pieces": 4,
+      "name": "Unfaltering Focus",
+      "trigger": "Get kills with a bow, shotgun or sword",
+      "effect": "Temporary protection; damage from those weapons extends it",
+      "role": "survival",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Dreambane": [
+    {
+      "pieces": 2,
+      "name": "Nightmarish Power",
+      "trigger": "Defeat a challenging or stronger combatant",
+      "effect": "Grants Unstable Essence, which improves ability recovery",
+      "role": "ability",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    },
+    {
+      "pieces": 4,
+      "name": "Nightmarish Resilience",
+      "trigger": "Maintain Unstable Essence and deal rapid weapon damage or get final blows",
+      "effect": "Heals and starts recovery",
+      "role": "kill-heal",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Iron Battalion Set": [
+    {
+      "pieces": 2,
+      "name": "Primary Honing",
+      "trigger": "Use a Primary-ammo weapon; damage benefit is against non-boss combatants",
+      "effect": "Primary handling and reload; Super-dependent non-boss damage",
+      "role": "add-clear",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Wildwood": [
+    {
+      "pieces": 2,
+      "name": "Watchtower",
+      "trigger": "Get a precision kill while aiming; keep aiming",
+      "effect": "Damage resistance while the effect lasts; poor when moving or with no targets",
+      "role": "survival",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Nezarec's Nightmare": [
+    {
+      "pieces": 2,
+      "name": "Bad Dreams",
+      "trigger": "Defeat subclass-debuffed targets",
+      "effect": "Escalating chance to create an Orb of Power",
+      "role": "orb-create",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Apostate's Blade": [
+    {
+      "pieces": 2,
+      "name": "Regenerative Threshold",
+      "trigger": "Store the effect with a finisher, then lose shields",
+      "effect": "Consumes the stored effect to heal and start regeneration",
+      "role": "kill-heal",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Collective Psyche": [
+    {
+      "pieces": 2,
+      "name": "Accretion",
+      "trigger": "Pick up ammo and stay alive",
+      "effect": "Stacks faster weapon draw/stow, not damage or healing",
+      "role": "handling",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Circuit": [
+    {
+      "pieces": 2,
+      "name": "Revving Up",
+      "trigger": "Keep moving fast",
+      "effect": "Builds faster health regeneration; full charge can give sprint benefits",
+      "role": "survival",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Luminopotent": [
+    {
+      "pieces": 2,
+      "name": "Ionic Overclock",
+      "trigger": "Become Amplified and use a fusion, linear fusion or Heat weapon",
+      "effect": "Improves relevant handling, reload or vent speeds",
+      "role": "handling",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ],
+  "Iron Panoply Set": [
+    {
+      "pieces": 2,
+      "name": "Vigilant Watch",
+      "trigger": "Low health improves handling; land weapon final blows while shields are depleted to heal",
+      "effect": "Conditional healing and handling, not a flat health increase",
+      "role": "kill-heal",
+      "source": "https://www.light.gg/armor/set-bonuses/"
+    }
+  ]
+}

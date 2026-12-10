@@ -1,1 +1,22 @@
-# Destiny-Buildcraft
+# Destiny Buildcraft
+
+Buildcraft recommends Destiny 2 builds from a player's DIM export. It can render a private mobile web app or a downloadable HTML report. An optional in-app Private Crucible tracker returns borrowed gear following confirmation.
+
+- [Quick start](START-HERE.md)
+- [Skill definition](SKILL.md)
+- [Current status and known limitations](STATUS.md)
+- [Release notes](CHANGELOG.md)
+- [Integrated round tracker](round-tracker/README.md)
+
+## Verify changes
+
+From this directory, run:
+
+```sh
+python3 -m unittest discover -s tests
+(cd round-tracker && npm test)
+```
+
+Use synthetic fixtures while developing. Keep real DIM exports, generated personal reports, loadout links, login details, OAuth secrets, and personal Site deployments out of Git.
+
+This is an unofficial Destiny 2 tool. The project’s code is MIT licensed; Destiny 2 game data and third-party references are attributed in the relevant source files and are not relicensed by this project.

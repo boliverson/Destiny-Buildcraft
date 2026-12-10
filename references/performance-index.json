@@ -1,0 +1,19 @@
+{
+ "pvp_source":"https://www.bungie.net/7/en/News/article/twid_05_29_2026",
+ "pve_source":"https://docs.google.com/spreadsheets/d/1_5wtBjRYHHxuF4oJKDb_iOGZs-wTkzB6RYbnyNLbuz4/edit",
+ "pvp_patch":"9.7.0 (official damage for listed frames)",
+ "pve_patch":"9.7.0.2 measurements; Aegis Weapons tab, target C; same test scaling",
+ "pvp":[
+  ["Auto Rifle","High-Impact Frame",400,22,39.6],
+  ["Auto Rifle","Adaptive Frame",600,15.5,27.1],
+  ["Scout Rifle","Rapid-Fire Frame",260,27.3,53.25],
+  ["Hand Cannon","Aggressive Frame",120,48.7,90.1]
+ ],
+ "pve":[
+  ["Rocket Launcher","Aggressive Frame",6260,2.7],
+  ["Rocket Launcher","High-Impact Frame",5760,2.7],
+  ["Rocket Launcher","Precision Frame",5407,2.7],
+  ["Grenade Launcher","Adaptive Frame",2516,2.5],
+  ["Grenade Launcher","Rapid-Fire Frame",2101,2.5]
+ ]
+}

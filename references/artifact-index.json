@@ -1,0 +1,1112 @@
+{
+  "source": "https://vaexil.tv/destiny2/guides/artifacts",
+  "source_data_date": "2026-10-28",
+  "artifacts": [
+    {
+      "name": "Encrypted Data Disk",
+      "perks": [
+        {
+          "name": "Press The Advantage",
+          "tier": 1,
+          "signals": [
+            "shield event",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Kinetic Synthesis",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Reload at Range",
+          "tier": 1,
+          "signals": [
+            "weapon swap/reload",
+            "precision"
+          ]
+        },
+        {
+          "name": "Riposte",
+          "tier": 1,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Power from Pain",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Fierce Proxemics",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Rapid Remedy",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Dielectric",
+          "tier": 2,
+          "signals": [
+            "orb creation",
+            "healing or recovery",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Armorsmith",
+          "tier": 2,
+          "signals": [
+            "damage resistance",
+            "shield event"
+          ]
+        },
+        {
+          "name": "Counter Energy",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Combination Argent Blade",
+          "tier": 2,
+          "signals": []
+        },
+        {
+          "name": "Singularity Blade",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Blinding Jolts",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Precision Equity",
+          "tier": 2,
+          "signals": [
+            "orb creation",
+            "kill gated",
+            "precision"
+          ]
+        },
+        {
+          "name": "Elemental Orbs: Arc",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Kinetic Rupture",
+          "tier": 3,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Sniper's Meditation",
+          "tier": 3,
+          "signals": [
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Sword Storm Combo",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Void Infestation",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Tazer Tag",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Sticker Shock",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hunter's Journal",
+      "perks": [
+        {
+          "name": "Elemental Siphon",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Energy Diffusion Substrate",
+          "tier": 1,
+          "signals": []
+        },
+        {
+          "name": "Creeping Chill",
+          "tier": 1,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Press The Advantage",
+          "tier": 1,
+          "signals": [
+            "shield event",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Threaded Blast",
+          "tier": 1,
+          "signals": []
+        },
+        {
+          "name": "Incendiary Rifle Rounds",
+          "tier": 1,
+          "signals": [
+            "precision"
+          ]
+        },
+        {
+          "name": "Sustained Fire",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "damage resistance"
+          ]
+        },
+        {
+          "name": "Counter Energy",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Blade Stamina",
+          "tier": 2,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Void Hegemony",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Radiant Orbs",
+          "tier": 2,
+          "signals": [
+            "orb pickup",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Bad Amplitude",
+          "tier": 2,
+          "signals": [
+            "status or ability gated",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Solar Fulmination",
+          "tier": 2,
+          "signals": []
+        },
+        {
+          "name": "Targeting Autoloader",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Prismatic Transfer",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Argent Blade",
+          "tier": 3,
+          "signals": [
+            "armor charge"
+          ]
+        },
+        {
+          "name": "Expanding Abyss",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Shieldcrush",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Transference",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Sniper's Meditation",
+          "tier": 3,
+          "signals": [
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Shock and Awe",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Implement of Curiosity",
+      "perks": [
+        {
+          "name": "Fever and Chill",
+          "tier": 1,
+          "signals": [
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Elemental Benevolence",
+          "tier": 1,
+          "signals": []
+        },
+        {
+          "name": "Frost Renewal",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Horde Shuttle",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Refresh Threads",
+          "tier": 1,
+          "signals": []
+        },
+        {
+          "name": "Pack Tactics",
+          "tier": 1,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Semi-Auto Striker",
+          "tier": 1,
+          "signals": [
+            "armor charge",
+            "precision"
+          ]
+        },
+        {
+          "name": "Threaded Blast",
+          "tier": 2,
+          "signals": []
+        },
+        {
+          "name": "Cauterized Darkness",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Elemental Daze",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Shoulder to Shoulder",
+          "tier": 2,
+          "signals": [
+            "damage resistance",
+            "precision"
+          ]
+        },
+        {
+          "name": "Elemental Coalescence",
+          "tier": 2,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "That Fresh Bullets Smell",
+          "tier": 2,
+          "signals": [
+            "ammo pickup"
+          ]
+        },
+        {
+          "name": "Energy Acceleration",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Radiant Shrapnel",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Shieldcrush",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Elemental Overdrive",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Tangled Web",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Frigid Glare",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Iron Lord's Vigor",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Argent Quiver",
+          "tier": 3,
+          "signals": [
+            "armor charge",
+            "weapon swap/reload"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NPA Repulsion Regulator",
+      "perks": [
+        {
+          "name": "Improved Unraveling",
+          "tier": 1,
+          "signals": []
+        },
+        {
+          "name": "Volatile Flow",
+          "tier": 1,
+          "signals": [
+            "orb pickup"
+          ]
+        },
+        {
+          "name": "Unto the Breach",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Amped Up",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Thunderous Retort",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Sustained Fire",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "damage resistance"
+          ]
+        },
+        {
+          "name": "Shatter Orbs",
+          "tier": 1,
+          "signals": [
+            "orb creation",
+            "shield event"
+          ]
+        },
+        {
+          "name": "Strand Soldier",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Suppressing Glaive",
+          "tier": 2,
+          "signals": []
+        },
+        {
+          "name": "Protective Breach",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Counter Charge",
+          "tier": 2,
+          "signals": [
+            "armor charge",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Bricks from Beyond",
+          "tier": 2,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Overload Grenades",
+          "tier": 2,
+          "signals": [
+            "healing or recovery",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Targeting Autoloader",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Conductive Cosmic Needle",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Shock and Awe",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Supernova",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Squad Goals",
+          "tier": 3,
+          "signals": [
+            "healing or recovery",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Lightning Strikes Twice",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Passive Aggressive Guard",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Void Weapon Channeling",
+          "tier": 3,
+          "signals": [
+            "kill gated"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Queensfoil Censer",
+      "perks": [
+        {
+          "name": "Fever and Chill",
+          "tier": 1,
+          "signals": [
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Torch",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Heart of the Flame",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Armorsmith",
+          "tier": 1,
+          "signals": [
+            "damage resistance",
+            "shield event"
+          ]
+        },
+        {
+          "name": "Wished into Being",
+          "tier": 1,
+          "signals": [
+            "orb creation",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Kindling Trigger",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Blast Radius",
+          "tier": 1,
+          "signals": [
+            "armor charge",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Unraveling Orbs",
+          "tier": 2,
+          "signals": [
+            "orb pickup"
+          ]
+        },
+        {
+          "name": "Pillar of Ice",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Revitalizing Blast",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Anti-Champion Nosecone",
+          "tier": 2,
+          "signals": [
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Dragon's Bite",
+          "tier": 2,
+          "signals": [
+            "shield event"
+          ]
+        },
+        {
+          "name": "Creeping Chill",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Perpetual Destruction",
+          "tier": 2,
+          "signals": [
+            "kill gated",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Horde Shuttle",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Hail The Storm",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Rays of Precision",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Solo Operative",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "precision"
+          ]
+        },
+        {
+          "name": "Argent Ordnance",
+          "tier": 3,
+          "signals": [
+            "armor charge",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Frigid Glare",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "To Shreds",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Slayer Baron Apothecary Satchel",
+      "perks": [
+        {
+          "name": "Wind Chill",
+          "tier": 1,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Crystalline Converter",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Total Carnage",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "damage resistance"
+          ]
+        },
+        {
+          "name": "Power from Pain",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Trace Evidence",
+          "tier": 1,
+          "signals": [
+            "armor charge",
+            "kill gated",
+            "precision",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "The Thick of It",
+          "tier": 1,
+          "signals": [
+            "armor charge",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Killing Breeze",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Frost Renewal",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Hail The Storm",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Debilitating Wave",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Weakened Clear",
+          "tier": 2,
+          "signals": [
+            "shield event",
+            "weapon swap/reload",
+            "status or ability gated",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Retinal Burn",
+          "tier": 2,
+          "signals": [
+            "armor charge",
+            "precision"
+          ]
+        },
+        {
+          "name": "Curative Orbs",
+          "tier": 2,
+          "signals": [
+            "orb pickup",
+            "orb creation",
+            "healing or recovery"
+          ]
+        },
+        {
+          "name": "Void Renewal",
+          "tier": 2,
+          "signals": [
+            "healing or recovery",
+            "kill gated",
+            "weapon swap/reload",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Brain Freeze",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Supernova",
+          "tier": 3,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Conductive Cosmic Crystal",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Served Cold",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Kinetic Impacts",
+          "tier": 3,
+          "signals": [
+            "weapon swap/reload",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Arc Compounding",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Old God's Rite",
+          "tier": 3,
+          "signals": []
+        }
+      ]
+    },
+    {
+      "name": "Tablet of Ruin",
+      "perks": [
+        {
+          "name": "Hold the Line",
+          "tier": 1,
+          "signals": [
+            "healing or recovery",
+            "kill gated",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Dielectric",
+          "tier": 1,
+          "signals": [
+            "orb creation",
+            "healing or recovery",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Volatile Marksman",
+          "tier": 1,
+          "signals": [
+            "kill gated",
+            "precision"
+          ]
+        },
+        {
+          "name": "Unraveling Orbs",
+          "tier": 1,
+          "signals": [
+            "orb pickup"
+          ]
+        },
+        {
+          "name": "Photonic Flare",
+          "tier": 1,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Elemental Siphon",
+          "tier": 1,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Perpetual Destruction",
+          "tier": 1,
+          "signals": [
+            "kill gated",
+            "weapon swap/reload"
+          ]
+        },
+        {
+          "name": "Vile Weave",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Maligned Harvest",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Flashover",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Horde Shuttle",
+          "tier": 2,
+          "signals": [
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "No Bell",
+          "tier": 2,
+          "signals": [
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Harsh Refraction",
+          "tier": 2,
+          "signals": []
+        },
+        {
+          "name": "Gold from Lead",
+          "tier": 2,
+          "signals": [
+            "ammo pickup"
+          ]
+        },
+        {
+          "name": "Particle Reconstruction",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "Elemental Supercharger",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Heavy Ordnance Regeneration",
+          "tier": 3,
+          "signals": [
+            "healing or recovery",
+            "damage resistance",
+            "kill gated"
+          ]
+        },
+        {
+          "name": "Defibrillating Blast",
+          "tier": 3,
+          "signals": [
+            "healing or recovery",
+            "status or ability gated",
+            "boss-specific wording"
+          ]
+        },
+        {
+          "name": "Void Flux",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        },
+        {
+          "name": "Limit Break",
+          "tier": 3,
+          "signals": []
+        },
+        {
+          "name": "To Shreds",
+          "tier": 3,
+          "signals": [
+            "kill gated",
+            "status or ability gated"
+          ]
+        }
+      ]
+    }
+  ]
+}

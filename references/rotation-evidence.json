@@ -1,0 +1,145 @@
+{
+  "source": "https://docs.google.com/spreadsheets/d/1_5wtBjRYHHxuF4oJKDb_iOGZs-wTkzB6RYbnyNLbuz4/edit",
+  "sheet": "Ranking (S29)",
+  "scope": "Observed Aegis rotations on target CARL. 10s and 20s averages are useful context only; different artifact perks, debuffs, setups, and execution are NOT normalized. Do not mix them with Heavy-only modeled DPS. The 1K Warlock row does not document a Well plus Dawn Chorus test.",
+  "rows": [
+    {
+      "class": "Warlock",
+      "name": "Turncoat Hezen",
+      "exotics": [],
+      "legendaries": [
+        "Hezen Vengeance"
+      ],
+      "target": "CARL",
+      "row": 16,
+      "dps10": 9585.8,
+      "dps20": null,
+      "test_seconds": 15.25,
+      "total_at_end": 149112.0,
+      "artifact": "Pack Tactics\nArgent Ordnance",
+      "team_or_other": "unravel, Tractor, Pack Hunter",
+      "fit": "Ranged burst; requires the exact tested roll and team rocket support."
+    },
+    {
+      "class": "Warlock",
+      "name": "Truth",
+      "exotics": [
+        "Truth"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 19,
+      "dps10": 9923.0,
+      "dps20": null,
+      "test_seconds": 16,
+      "total_at_end": 147691.7,
+      "artifact": "Limit Break\nArgent Ordnance",
+      "team_or_other": "unravel",
+      "fit": "Ranged rocket burst; depends on reload cadence and tested rocket setup."
+    },
+    {
+      "class": "Warlock",
+      "name": "One Thousand Voices",
+      "exotics": [
+        "One Thousand Voices"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 33,
+      "dps10": 7776.7,
+      "dps20": null,
+      "test_seconds": 18.875,
+      "total_at_end": 137448.5,
+      "artifact": "Particle Reconstruction, Limit Break",
+      "team_or_other": "Particle Reconstruction",
+      "fit": "Ignition rotation; needs Ember of Ashes and Artifact ammo refill in this test. This was not a demonstrated Well + Dawn Chorus parse."
+    },
+    {
+      "class": "Warlock",
+      "name": "Parasite Threat Level",
+      "exotics": [
+        "Parasite"
+      ],
+      "legendaries": [
+        "Threat Level"
+      ],
+      "target": "CARL",
+      "row": 34,
+      "dps10": 6622.1,
+      "dps20": 7023.4,
+      "test_seconds": 79.75,
+      "total_at_end": 535786.5,
+      "artifact": "Kinetic Synthesis",
+      "team_or_other": "Divinity, unravel",
+      "fit": "Close-range swap rotation; conditional stacks and execution, not a straight Heavy-only comparison."
+    },
+    {
+      "class": "Warlock",
+      "name": "The Lament",
+      "exotics": [
+        "The Lament"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 44,
+      "dps10": 5076.9,
+      "dps20": 4730.8,
+      "test_seconds": 58.375,
+      "total_at_end": 283845.9,
+      "artifact": "Limit Break\nArgent Blade, Solar Fulmination",
+      "team_or_other": "unravel",
+      "fit": "Melee-distance rotation; not a ranged alternative."
+    },
+    {
+      "class": "Hunter",
+      "name": "One Thousand Voices",
+      "exotics": [
+        "One Thousand Voices"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 51,
+      "dps10": 7633.1,
+      "dps20": 6834.3,
+      "test_seconds": 30.875,
+      "total_at_end": 165089.0,
+      "artifact": "Limit Break\nParticle Reconstruction",
+      "team_or_other": "unravel, Tractor",
+      "fit": "Ignition route with team effects and Artifact ammo refill."
+    },
+    {
+      "class": "Titan",
+      "name": "One Thousand Voices",
+      "exotics": [
+        "One Thousand Voices"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 56,
+      "dps10": 7100.6,
+      "dps20": 6479.3,
+      "test_seconds": 30.375,
+      "total_at_end": 161538,
+      "artifact": "Thunderous Retort, Conductive Cosmic Needle\nParticle Reconstruction",
+      "team_or_other": "unravel, Tractor",
+      "fit": "Ignition route with team effects and Artifact ammo refill."
+    },
+    {
+      "class": "Warlock",
+      "name": "Gjallarhorn Conspiracy",
+      "exotics": [
+        "Gjallarhorn"
+      ],
+      "legendaries": [],
+      "target": "CARL",
+      "row": 79,
+      "dps10": 4816.0,
+      "dps20": 4414.7,
+      "test_seconds": 47,
+      "total_at_end": 202675.7,
+      "artifact": "Sniper's Meditation, Solar Fulmination",
+      "team_or_other": "Divinity, unravel",
+      "fit": "Rocket-team support; judge ally contribution separately from personal DPS."
+    }
+  ]
+}

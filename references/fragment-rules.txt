@@ -1,0 +1,50 @@
+# name|scope (e=PvE, b=both)|prerequisite groups, comma=AND slash=OR|produces|survival,dps,orbs,duels,control,mobility|condition and effect
+Ember of Ashes|e|scorch||2,5,4,0,0,0|Scorch sources apply more stacks, reaching ignition sooner.
+Ember of Benevolence|e|team,ally_buff||5,2,3,0,0,0|Applying Cure, Restoration or Radiant to an ally accelerates ability recharge.
+Ember of Empyrean|e|solar_kill,restoration/radiant||9,3,1,0,0,0|Solar weapon or ability kills extend existing Restoration and Radiant. Does not start either buff.
+Ember of Resolve|e|grenade_kill||8,0,1,0,0,0|Solar grenade kills Cure you. A Healing Grenade cannot get this kill.
+Ember of Singeing|e|scorch||5,2,3,0,0,0|Applying Scorch accelerates class ability recharge.
+Ember of Solace|e|restoration/radiant||6,4,2,0,0,0|Restoration and Radiant applied to you last longer; still needs a source.
+Ember of Torches|e|melee_hit|radiant ally_buff|2,10,2,0,0,0|Powered melee attacks against combatants make you and nearby allies Radiant. Check team buff overlap.
+Ember of Wonder|e|adds,ignition|orb|1,0,12,0,0,0|Rapidly defeat multiple targets with ignitions to create an Orb of Power; applying Scorch alone does not count.
+Spark of Amplitude|e|adds,amplified|orb|2,0,13,0,0,0|Rapid defeats while Amplified create an Orb of Power; this does not make you Amplified.
+Spark of Beacons|e|adds,amplified,arc_special||7,1,3,0,0,0|Amplified plus a kill with an Arc Special or Heavy weapon creates a blinding explosion.
+Spark of Frequency|e|melee_hit||1,4,2,0,0,0|Melee hits temporarily improve reload speed and stability of the equipped weapon.
+Spark of Ions|e|adds,jolt||3,1,4,0,0,0|Defeating a jolted target or killing with Bolt Charge can create an Ionic Trace, not an orb.
+Spark of Resistance|e|surrounded||9,0,1,0,0,0|Reduces incoming damage when surrounded by combatants.
+Spark of Shock|e|grenade_hit|jolt|4,4,5,0,0,0|Arc grenades apply Jolt on eligible hits.
+Spark of Haste|b|sprint||3,0,0,2,2,5|Increases Health stat while sprinting; not a heal or an always-on benefit.
+Echo of Dilation|b|||0,0,0,7,5,7|Crouching increases sneak speed and improves radar resolution.
+Echo of Harvest|e|adds,weaken|orb breach|3,0,13,0,0,0|Defeat weakened enemies to make an Orb of Power and a Void Breach; these are separate pickups.
+Echo of Leeching|e|melee_kill||4,0,1,0,0,0|Melee kills start health regeneration for you and nearby allies.
+Echo of Persistence|e|invis/devour/overshield||8,0,1,0,0,0|Extends Invisibility, Overshield and Devour; does not grant them.
+Echo of Remnants|e|lingering_void||2,5,1,0,0,0|Extends eligible lingering Void grenades such as Vortex.
+Echo of Starvation|e|orb/breach|devour|12,0,2,0,0,0|An orb or Void Breach pickup grants Devour. This consumes a pickup, not an extra orb generator.
+Echo of Undermining|e|grenade_hit|weaken|3,8,6,0,0,0|Your Void grenade weakens targets. Do not count another Weaken source as additive boss damage.
+Echo of Vigilance|e|adds||4,0,1,0,0,0|Defeat a target while shields are depleted to gain temporary Void Overshield.
+Whisper of Bonds|e|adds,freeze|orb|2,0,12,0,0,0|Defeating frozen targets makes an Orb of Power; a slow by itself is insufficient.
+Whisper of Fissures|e|freeze/crystal||4,3,4,0,0,0|Increases the damage and area of bursts from destroyed crystals or defeated frozen targets.
+Whisper of Impetus|e|melee_hit||2,8,1,0,0,0|Hit with a Stasis melee to reload weapons and briefly ready them faster.
+Whisper of Rime|e|frost||10,0,1,0,0,0|Extends Frost Armor and raises its maximum to seven stacks in PvE; it does not start Frost Armor.
+Whisper of Refraction|e|adds,slow/freeze||5,0,5,0,0,0|Defeating slowed or frozen targets grants class ability energy; it does not help an isolated boss without eligible targets.
+Whisper of Shards|e|crystal||5,2,4,0,0,0|Shatter a Stasis crystal for faster grenade recharge.
+Whisper of Durance|b|slow||4,1,2,2,6,2|You apply longer Slow; eligible lingering abilities also last longer.
+Whisper of Torment|e|||3,1,1,0,0,0|Taking damage grants grenade energy, with more energy while you have Frost Armor.
+Thread of Ascent|b|grenade_hit||1,9,1,3,2,5|Activating your grenade reloads your equipped weapon and briefly improves handling and airborne effectiveness.
+Thread of Continuity|e|suspend/sever/unravel||5,2,4,0,0,0|Extends Suspend, Sever and Unravel that you apply.
+Thread of Evolution|e|threadlings||2,7,2,0,0,0|Threadlings travel farther and deal more damage; requires a Threadling source.
+Thread of Generation|b|||6,5,4,3,3,3|Dealing damage generates grenade energy. PvE and PvP uptime are not equivalent.
+Thread of Isolation|e|precision|sever|6,0,1,0,0,0|Rapid precision hits emit a severing burst; no final blow required.
+Thread of Warding|e|orb|woven|11,0,2,0,0,0|Picking up an Orb of Power grants Woven Mail. Does not make an orb.
+Thread of Wisdom|e|adds,suspend|orb|2,0,12,0,0,0|Defeating suspended targets creates an Orb of Power.
+Facet of Balance|e|adds||4,1,4,0,0,0|Rapid Light kills grant melee energy; rapid Darkness kills grant grenade energy.
+Facet of Command|e|freeze/suppress||2,8,2,0,0,0|Freezing or suppressing a target reloads equipped weapons and briefly improves weapon stats. Check proc cadence and target susceptibility.
+Facet of Courage|e|dark_debuff,light_ability||2,8,2,0,0,0|Light abilities deal more damage to targets affected by a Darkness debuff. Does not buff weapon damage.
+Facet of Dawn|e|melee_hit|radiant|2,10,2,0,0,0|Powered melee hits grant Radiant; powered melee kills can grant it to allies too.
+Facet of Dominance|e|void_grenade/arc_grenade||3,7,5,0,0,0|Void grenades Weaken and Arc grenades Jolt; other grenade elements do not trigger it.
+Facet of Generosity|e|team,adds||1,0,7,0,0,0|Transcendent kills can generate orbs for allies, not for you. Assumes you can charge Transcendence.
+Facet of Mending|e|grenade_kill||8,0,1,0,0,0|Grenade kills Cure you; Transcendence grenade kills enhance the effect.
+Facet of Protection|e|surrounded||9,0,1,0,0,0|Reduces incoming combatant damage while surrounded; stronger during Transcendence.
+Facet of Purpose|e|orb||10,1,2,0,0,0|An orb pickup grants a buff keyed to your current Super element; this does not create orbs.
+Facet of Ruin|e|freeze/crystal/ignition||4,3,4,0,0,0|Improves shatter bursts and increases ignition area. Bigger ignitions do not imply more single-target damage.
+Facet of Solitude|e|precision|sever dark_debuff|6,1,0,0,0,0|Rapid precision hits Sever; no kill required. Transcendence increases the burst area.

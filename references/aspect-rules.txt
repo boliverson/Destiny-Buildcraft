@@ -1,0 +1,40 @@
+# name|prerequisite groups|produces|PvE survival,dps,orbs and PvP duels,control,mobility|effect used by the scorer
+Ascension||amplified jolt light_ability|5,2,6,2,3,8|Air move spends class ability energy to Amplify and Jolt.
+Flow State|adds,jolt|amplified|6,3,6,0,0,0|Defeat a jolted target to become Amplified and improve the dodge loop.
+Lethal Current|melee_hit|jolt|4,3,5,1,1,2|Dodge before a melee to apply Jolt.
+Juggernaut|| |4,0,0,6,6,4|Sprint with full class energy for a frontal shield; losing it spends class energy.
+Knockout|melee_kill|amplified light_ability|8,1,3,0,0,0|A melee kill heals and Amplifies. Do not rely on it without a killable target.
+Electrostatic Mind|adds|amplified|6,2,6,0,0,0|Kill with Arc abilities or defeat jolted/blinded targets to create Ionic Traces that Amplify when collected.
+Arc Soul||light_ability|4,5,3,4,6,1|Cast a Rift for an Arc Soul. Allies can also use the Rift for one.
+Lightning Surge||amplified jolt light_ability|3,1,4,4,2,6|Slide and spend charged melee to blink, Jolt and Amplify.
+On Your Mark|| |4,6,4,7,6,6|Use the class ability or land precision hits to improve reload and Weapons stat.
+Knock 'Em Down||light_ability|2,5,3,0,0,0|Enhances Solar Supers and can support Radiant knife kills; benefits vary by Super.
+Crackshot||scorch light_ability|2,4,4,0,0,0|Mark combatants by aiming, then activate your class ability for scorching shots.
+Gunpowder Gamble|adds|scorch ignition light_ability|2,0,6,0,0,0|Charge a separate explosive through qualifying defeats; do not assume repeat throws on an add-free boss.
+Sol Invictus|adds|restoration scorch light_ability|9,2,4,0,0,0|Create Sunspots from eligible defeats; enter one for Restoration and ability sustain.
+Consecration|melee_hit|scorch ignition light_ability|4,5,5,0,0,0|Slide and use charged melee for Scorch; follow-up slams ignite scorched targets.
+Icarus Dash|| |3,1,1,6,4,12|Air dash for a reposition without needing a kill.
+Touch of Flame|| |3,4,2,1,1,1|Enhances compatible Solar grenades; the exact benefit depends on the selected grenade.
+Hellion||scorch light_ability|5,4,4,2,5,1|Class ability summons a mortar that applies Scorch.
+Vanishing Step||invis|10,0,3,6,5,8|Dodge to become Invisible, no kill required.
+Stylish Executioner|adds,slow/weaken/jolt/sever/suppress|invis|8,0,4,0,0,0|Defeat an elementally debuffed target to go Invisible.
+On the Prowl|adds,invis||6,1,4,0,0,0|Invisibility marks an enemy; the combatant loop needs a target.
+Bastion||overshield|9,1,3,4,8,1|The Barricade can grant Overshield; confirm current charge and barricade mechanics in game.
+Unbreakable||overshield|9,0,2,3,7,1|Hold grenade to block some incoming damage with a shield and build Overshield; consumes grenade energy.
+Feed the Void|ability_kill|devour enhanced_devour|12,1,4,0,0,0|Qualifying ability kills activate Devour.
+Child of the Old Gods||weaken light_ability|6,5,5,3,7,1|Rift starts the Void Soul; weapon damage sends it to Weaken an enemy.
+Winter's Shroud||slow dark_debuff|5,1,3,4,7,5|Dodging Slows nearby enemies; Slow alone is not Freeze.
+Grim Harvest|adds,freeze/crystal|frost|8,1,4,0,0,0|Stasis creates Shatter Shards intrinsically. Grim Harvest turns shard pickups into Frost Armor; while protected, eligible weapon kills can shatter and damage taken returns class energy.
+Tectonic Harvest|crystal|frost|8,1,4,0,0,0|Shatter crystals for shards; shard pickup grants Frost Armor.
+Glacial Harvest|freeze|frost|8,1,4,0,0,0|Freezing targets provides shards; shard pickup grants Frost Armor.
+Bleak Watcher|grenade_hit|slow freeze dark_debuff|7,2,5,2,7,1|Convert a grenade into a turret that repeatedly Slows and can Freeze susceptible targets.
+Touch of Winter|stasis_grenade||3,2,3,2,5,1|Enhances eligible Stasis grenades.
+Shatterdive|freeze/crystal||2,1,3,4,5,7|Air move dives and shatters nearby frozen targets or crystals.
+Ensnaring Slam||suspend dark_debuff|6,1,6,3,7,4|Spend class energy for a diving Suspend.
+Drengr's Lash||suspend dark_debuff|6,1,6,3,7,2|Activate class ability to send a suspending wave.
+Threaded Specter|| |6,0,2,6,8,6|Class ability drops a decoy; PvE aggro and PvP distraction are not equivalent.
+The Wanderer|adds|suspend dark_debuff|6,0,5,0,0,0|A Tangle can Suspend; do not assume one without a source.
+Weaver's Call||threadlings|5,5,3,3,6,1|Cast your class ability to produce and deploy Threadlings.
+Weavewalk||woven|8,0,1,4,4,6|Use the air dodge to enter the weave and spend melee energy; exiting grants Woven Mail.
+Banner of War|melee_kill||12,4,3,0,0,0|Qualifying kills raise a healing banner and improve melee or sword damage. No kill, no startup.
+Into the Fray|adds|woven|8,2,3,0,0,0|Destroy a Tangle or cast your Super to grant Woven Mail.
