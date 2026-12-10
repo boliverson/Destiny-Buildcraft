@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 import threading
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -15,6 +15,8 @@ MAX_RESULT = 6 * 1024 * 1024
 
 
 def run_rank(snapshot, player, subclass, mode):
+    env = os.environ.copy()
+    env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
     with TemporaryDirectory(prefix="buildcraft-refresh-") as folder:
         capture = Path(folder) / "inventory.json"
         capture.write_bytes(snapshot)
@@ -22,7 +24,7 @@ def run_rank(snapshot, player, subclass, mode):
         with output.open("wb") as stream:
             subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode],
                            stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
-                           timeout=80,check=True,cwd=HERE.parent)
+                           timeout=80,check=True,cwd=HERE.parent,env=env)
         if not 0 < output.stat().st_size <= MAX_RESULT:
             raise ValueError("Invalid report size.")
         return json.loads(output.read_bytes())
@@ -41,7 +43,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "allSubclasses": True, "gearArtDiagnostics": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True})
         if route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
         auth=environ.get("HTTP_AUTHORIZATION","").encode("utf-8")
