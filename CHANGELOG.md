@@ -1,5 +1,10 @@
 # Changelog
 
+## Keep the ranker responsive
+- Serve readiness checks even when one ranking job is running. Keep one active ranking job and a bounded number of open connections.
+- For a temporary hosting outage, wait and retry the current subclass once; stop the queue if hosting is still unavailable. Ordinary ranking errors are not retried.
+
+
 ## Progressive All subclasses refresh
 - One tap ranks each subclass separately so a timeout does not discard reports that finished. Switch among finished subclasses as they arrive, or stop after the current request. Single-subclass refresh is unchanged.
 
