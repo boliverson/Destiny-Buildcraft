@@ -1,5 +1,10 @@
 # Changelog
 
+## v45 read-only preview in fresh builds
+- Inspect the selected build’s exact weapons and armor, current location, and whether setup would require a move. If any copy cannot be verified, or multiple characters of that class exist, show the blocker instead.
+- Keep instance IDs, transfer instructions, and the profile on the server. No new Bungie permissions or gear actions.
+
+
 ## v44 artwork and v45 preview groundwork
 
 - Restore public Bungie weapon and armor thumbnails in newly generated reports by exact item definition. Missing or slow icons leave the card usable. Redeploy the ranking service after review to pick up this change.
