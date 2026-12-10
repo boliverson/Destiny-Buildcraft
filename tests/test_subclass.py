@@ -3,6 +3,7 @@ SCRIPTS=pathlib.Path(__file__).resolve().parent.parent/"scripts"
 sys.path.insert(0,str(SCRIPTS))
 import subclass_advisor as s
 import render_report as renderer
+from unittest.mock import patch
 
 class Subclasses(unittest.TestCase):
     def test_catalog_and_conditions(self):
@@ -28,6 +29,19 @@ class Subclasses(unittest.TestCase):
             self.assertGreater(v,0)
             self.assertIn(name,row["effect"])
             self.assertEqual(out,{tag})
+    def test_fragment_reuse_matches_uncached_advice(self):
+        args = ("Hunter","Prismatic","survival",frozenset({"adds","orb","precision"}),"","mixed",None,())
+        original = s.pick_fragments
+        s.advise.cache_clear()
+        optimized = s.advise(*args)
+        s.advise.cache_clear()
+        # Same behavior without reusing Fragment score results.
+        def uncached(*values, **kwargs):
+            return original(*values)
+        with patch.object(s,"pick_fragments",uncached):
+            self.assertEqual(s.advise(*args),optimized)
+        s.advise.cache_clear()
+
     def test_no_adds_and_unlock_filter(self):
         r=s.advise("Hunter","Stasis","dps",frozenset({"no_adds","orb"}),"","ranged",None,("Whisper of Bonds","Whisper of Torment"))
         self.assertEqual(s.names(r["fragments"]),{"Whisper of Torment"})
