@@ -1,6 +1,6 @@
 # Report artifacts
 
-Generate one interactive report from the curated data. Ask for **Mobile web app** (a private, hosted browser link) or **Downloadable HTML** (an offline file to open in a browser). Render only the chosen output. Both use the same cards, radio choices, Vault decisions, and DIM previews. Do not generate a PDF. Use meaningful situation chips; don't tag everything or invent placeholder builds.
+Generate one interactive report from the curated data. Ask for **Mobile web app** (a private, hosted browser link) or **Downloadable HTML** (an offline file to open in a browser). Render only the chosen output. Both use the same cards, radio choices, Vault decisions, and manual setup. Versioned handoff notes below are historical; do not follow their retired workflow. Do not generate a PDF. Use meaningful situation chips; don't tag everything or invent placeholder builds.
 
 Save an intermediate JSON object conforming to the example below. All text fields are plain text; no Markdown, markup or credentials. Give real verification sources as HTTPS links. Use one primary entry per mode/subclass/focus; a genuinely different same-focus option may include a unique `variant` string.
 

@@ -6,38 +6,31 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 const exec=promisify(execFile), dir=await mkdtemp(join(tmpdir(),'buildcraft-hosting-'));
-const path=(name)=>join(dir,name);
+const path=name=>join(dir,name);
 const builder=fileURLToPath(new URL('./build.mjs',import.meta.url));
-const source=(kind,rows)=>`<html><head><meta content="style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri"></head><body><section class="start">${kind}</section><h2 id="crucible-title">Private Crucible</h2><script type="application/json" id="crucible-pool">${JSON.stringify(rows)}</script><noscript><p>Open in a browser with JavaScript to roll.</p></noscript></body></html>`;
+const source=(kind,rows)=>`<html><head><meta content="style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri"></head><body><section class="start">${kind}</section><script type="application/json" id="crucible-pool">${JSON.stringify(rows)}</script></body></html>`;
 try{
  await writeFile(path('hosting.json'),JSON.stringify({project_id:'synthetic-project'}));
- await writeFile(path('tracked.html'),source('Synthetic tracked report',[{card:1,payload:{name:'synthetic'},label:'test'}]));
- await writeFile(path('bungie.html'),source('Synthetic manual report',[{card:1,payload:null,manual:'Select Kinetic'}]));
- const build=(...extra)=>exec(process.execPath,[builder,path('tracked.html'),path('hosting.json'),path('dist'),...extra]);
- const readWorker=async()=>{
-  const source=await readFile(path('dist/server/index.js'));
-  return (await import('data:text/javascript;base64,'+source.toString('base64'))).default;
- };
- await build();
- let worker=await readWorker();
- const request=(path,owner=true,method='GET')=>worker.fetch(new Request('https://fixture.chatgpt.site'+path,{method,headers:owner?{'oai-authenticated-user-id':'fixture-owner'}:{}}),{});
- assert.doesNotMatch(await (await request('/')).text(),/href="\/bungie-builds"/);
- assert.equal((await request('/bungie-builds')).status,404);
- await assert.rejects(build(path('tracked.html')),/manual setup mode/);
- await build(path('bungie.html'));
- worker=await readWorker();
- const home=await (await request('/')).text();
- assert.match(home,/href="\/bungie-builds"/);
- assert.match(home,/Synthetic tracked report/);
- assert.doesNotMatch(home,/Synthetic manual report/);
- const denied=await request('/bungie-builds',false);
- assert.equal(denied.status,401);assert.doesNotMatch(await denied.text(),/Synthetic manual report/);
- const direct=await request('/bungie-builds');
- assert.equal(direct.status,200);assert.equal(direct.headers.get('Cache-Control'),'no-store');
- const html=await direct.text();
- assert.match(html,/Synthetic manual report/);assert.match(html,/href="\/"/);
- assert.doesNotMatch(html,/Synthetic tracked report|Track and return round gear/);
- const head=await request('/bungie-builds',true,'HEAD');
- assert.equal(head.status,200);assert.equal(await head.text(),'');
- console.log('Optional Bungie report, separate tracked catalog, auth gate, and no-cache behavior passed.');
+ await writeFile(path('legacy.html'),source('Legacy fixture',[{card:0,payload:{name:'never embed'},label:'test'}]));
+ await writeFile(path('report.html'),source('Synthetic manual report',[{card:0,family:0,label:'Test setup'}]));
+ const build=file=>exec(process.execPath,[builder,path(file),path('hosting.json'),path('dist')]);
+ await assert.rejects(build('legacy.html'),/manual setups only/);
+ await build('report.html');
+ const worker=await readFile(path('dist/server/index.js'));
+ const {default:w}=await import('data:text/javascript;base64,'+worker.toString('base64'));
+ const req=(path,authenticated=true,method='GET')=>w.fetch(new Request('https://fixture.chatgpt.site'+path,
+    {method,headers:authenticated?{'oai-authenticated-user-id':'fixture-owner'}:{}}),{});
+ for(const path of ['/','/bungie-builds']){
+  const denied=await req(path,false);assert.equal(denied.status,401);
+  assert.doesNotMatch(await denied.text(),/Synthetic manual report/);
+  const page=await req(path);assert.equal(page.status,200);assert.equal(page.headers.get('Cache-Control'),'no-store');
+  const html=await page.text();assert.match(html,/Synthetic manual report/);assert.match(html,/Read vault inventory/);
+  assert.doesNotMatch(html,/crucible\.js|Track and return round gear|destinyitemmanager/);
+  const head=await req(path,true,'HEAD');assert.equal(head.status,200);assert.equal(await head.text(),'');
+ }
+ assert.equal((await req('/api/crucible/prepare',true,'POST')).status,410);
+ assert.equal((await req('/api/crucible/finish',true,'POST')).status,410);
+ assert.equal((await req('/crucible.js')).status,410);
+ assert.equal((await req('/api/status')).status,200);
+ console.log('Manual report, saved report URL, owner gate, read-only inventory, and retired handoff routes passed.');
 }finally{await rm(dir,{recursive:true,force:true})}

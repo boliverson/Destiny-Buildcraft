@@ -24,7 +24,7 @@ Buildcraft reads Bungie inventory through the existing owner-only Site and OAuth
 
 5. Package `report/index.html` using the [existing Site build steps](../round-tracker/README.md) and deploy only to your verified owner-only Site. On Safari verify that the Bungie capture time appears, test both mode filters and a zero-match search, inspect a known equipped copy and a known vault copy, and use Private Crucible to roll a manual setup. Compare power, selected perks and armor energy against the game without moving gear. For an offline report, use `--format html`.
 
-To run without a public Manifest download, pass `--bungie-items /path/to/DestinyInventoryItemDefinition.json` to both commands. Buildcraft flags that file's version as unverified. To opt into the existing DIM preview workflow, use `--bungie-dim-preview` at both ranking and rendering time, keep the shortlist's `inventory_source` in the curated report, and let Buildcraft retrieve the versioned public definitions. Captures older than 24 hours are for historical ranking only. Staged tracked rounds still require a complete DIM preview. Manual Private Crucible works with the direct inventory report.
+To run without a public Manifest download, pass `--bungie-items /path/to/DestinyInventoryItemDefinition.json` to both commands. Buildcraft flags that file's version as unverified. The report only shows a manual setup. Private Crucible can roll a setup without sending gear to another app.
 
 ## Inventory field audit
 

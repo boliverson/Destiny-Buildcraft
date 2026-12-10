@@ -1,6 +1,6 @@
 # Destiny Buildcraft
 
-Buildcraft recommends Destiny 2 builds from a private Bungie inventory snapshot or a player's DIM export. It can render a private mobile web app or a downloadable HTML report. An optional in-app Private Crucible tracker returns borrowed gear following confirmation.
+Buildcraft recommends Destiny 2 builds from a private Bungie inventory snapshot. A legacy export is also accepted locally. It can render a private mobile web app or a downloadable HTML report. Build choices and Private Crucible are read-only, with manual setup in Destiny.
 
 - [Direct Bungie inventory and private testing](references/bungie-inventory.md)
 - [Quick start](START-HERE.md)
