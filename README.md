@@ -17,7 +17,7 @@ From this directory, run:
 
 ```sh
 python3 -m unittest discover -s tests
-(cd round-tracker && npm test)
+(cd round-tracker && npm test)  # Node 22.13+ for the SQLite confirmation-store test
 node hosting/test-reports.mjs
 node hosting/test-refresh.mjs
 node hosting/test-equip-preview.mjs
