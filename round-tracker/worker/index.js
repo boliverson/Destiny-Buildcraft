@@ -31,7 +31,10 @@ async function seal(value,env,user,kind) {
 async function unseal(token,env,user,kind) {try {const [a,b]=token.split(".");const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(a),additionalData:text.encode(kind+":"+user)},await key(env),dec(b));const v=JSON.parse(new TextDecoder().decode(data));return v.exp>Date.now()?v:null}catch{return null}}
 async function api(path,env,token) {
  const r=await fetch(BUNGIE+"/Platform"+path,{headers:{"X-API-Key":env.BUNGIE_API_KEY,...(token?{Authorization:"Bearer "+token}:{})},redirect:"error",signal:AbortSignal.timeout(12000)});
- const d=await r.json();if(!r.ok || d.ErrorCode!==1) throw new Error(r.status===401?"Bungie sign-in expired. Reconnect to refresh your vault.":"Bungie could not return that data right now.");
+ if(r.status===401)throw Object.assign(new Error("Bungie sign-in expired. Reconnect to refresh your vault."),{status:401});
+ if(!r.ok)throw Error("Bungie could not return that data right now.");
+ const d=await r.json();
+ if(d.ErrorCode!==1||!d.Response)throw Error("Bungie could not return that data right now.");
  return d.Response
 }
 function normalize(p) {
@@ -63,7 +66,7 @@ const style = `
 :root{color-scheme:dark;--ink:#f3f6f7;--muted:#a6b9bf;--line:#29414a;--mint:#a9f5cf;--panel:#10242b;background:#071318;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0}main{max-width:54rem;margin:auto;padding:3rem 1.25rem 4rem}.eyebrow{font-size:.875rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mint);font-weight:700}.hero h1{font-size:clamp(2.6rem,8vw,5rem);line-height:1;margin:.4rem 0 1rem;letter-spacing:-.05em}.hero p{max-width:37rem;margin-bottom:1.6rem}.muted,p{color:var(--muted)}.panel{border:1px solid var(--line);border-radius:1.2rem;background:var(--panel);padding:1.25rem;margin-top:1rem}.panel h2{margin:0 0 .4rem;font-size:1.25rem}button,.button,select,input,textarea{font:inherit;border-radius:.65rem;padding:.64rem .85rem;border:1px solid var(--line);background:#132e37;color:var(--ink)}button,.button{cursor:pointer;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;font-weight:650}.primary{background:var(--mint);color:#082129;border-color:transparent}.actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.75rem}label{display:grid;gap:.25rem;color:var(--muted)}textarea{width:100%;min-height:12rem;margin-top:.75rem;resize:vertical}ul{padding-left:1.3rem}li{margin:.4rem 0}.status{min-height:1.55rem;color:var(--mint);margin:.75rem 0 0}.samples{color:#ffd6a7}a{color:var(--mint)}[hidden]{display:none!important}button:disabled{opacity:.45;cursor:default}*:focus-visible{outline:2px solid var(--mint);outline-offset:3px}@media(max-width:480px){main{padding:2rem 1rem 3rem}.panel{padding:1rem}}
 `;
-const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buildcraft</title><link rel="stylesheet" href="/style.css"><main><header class="hero"><div class="eyebrow">Private Destiny 2 inventory helper</div><h1>Buildcraft</h1><p>Turn the weapons and armor you already own into a gear snapshot Buildcraft can use to recommend builds. Reading your gear never moves or equips it.</p></header><section class="panel"><h2>Your inventory</h2><p id="connection">Checking connection…</p><div class="actions"><a id="connect" class="button primary" href="/bungie/connect" hidden>Connect Bungie</a><button id="reload" class="primary" hidden>Read my vault</button><button id="logout" hidden>Disconnect</button><button id="demo">Try sample gear</button></div><p class="status" id="sync-status" role="status"></p></section><section id="results" class="panel" hidden><h2>Copy gear for Buildcraft</h2><p id="summary"></p><div class="grid"><label>Gear<select id="type"><option>All gear</option><option>Armor</option><option>Weapon</option></select></label><label>Search by name<input id="query" placeholder="e.g. Crystocrene"></label><label>Build goal<select id="goal"><option>Orb generation + healing</option><option>Hard PvE survival</option><option>General PvE</option><option>PvP</option></select></label></div><ul id="preview"></ul><div class="actions"><button class="primary" id="copy">Copy gear for Buildcraft</button><button id="previous">Previous</button><button id="next">Next</button><span id="part"></span></div><textarea id="snapshot" readonly aria-label="Build snapshot"></textarea><p class="status" id="copy-status" role="status"></p></section>${roundPanel}<footer><p>Reading gear is read-only. The round tracker moves only the items you confirm after equipping the next round in DIM.</p></footer></main><script type="module" src="/client.js"></script><script type="module" src="/crucible.js"></script></html>`;
+const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buildcraft</title><link rel="stylesheet" href="/style.css"><main><header class="hero"><div class="eyebrow">Private Destiny 2 inventory helper</div><h1>Buildcraft</h1><p>Turn the weapons and armor you already own into a gear snapshot Buildcraft can use to recommend builds. Reading your gear never moves or equips it.</p></header><section class="panel"><h2>Your inventory</h2><p id="connection">Checking connection…</p><div class="actions"><a id="connect" class="button primary" href="/bungie/connect" hidden>Connect Bungie</a><button id="reload" class="primary" hidden>Read my vault</button><button class="button" id="download" hidden>Download ranking snapshot</button><button id="logout" hidden>Disconnect</button><button id="demo">Try sample gear</button></div><p class="status" id="sync-status" role="status"></p></section><section id="results" class="panel" hidden><h2>Copy gear for Buildcraft</h2><p id="summary"></p><div class="grid"><label>Gear<select id="type"><option>All gear</option><option>Armor</option><option>Weapon</option></select></label><label>Search by name<input id="query" placeholder="e.g. Crystocrene"></label><label>Build goal<select id="goal"><option>Orb generation + healing</option><option>Hard PvE survival</option><option>General PvE</option><option>PvP</option></select></label></div><ul id="preview"></ul><div class="actions"><button class="primary" id="copy">Copy gear for Buildcraft</button><button id="previous">Previous</button><button id="next">Next</button><span id="part"></span></div><textarea id="snapshot" readonly aria-label="Build snapshot"></textarea><p class="status" id="copy-status" role="status"></p></section>${roundPanel}<footer><p>Reading gear is read-only. The round tracker moves only the items you confirm after equipping the next round in DIM.</p></footer></main><script type="module" src="/client.js"></script><script type="module" src="/crucible.js"></script></html>`;
 const js = `
 const $=s=>document.querySelector(s);
 let gear=[],defs={},sample=false,resolving=false,parts=[],page=0;
@@ -88,7 +91,21 @@ function render(){
  $("#previous").disabled=page<=0;$("#next").disabled=page>=parts.length-1;$("#copy").disabled=!parts.length||resolving;
  $("#snapshot").value=parts.length?[(sample?"SAMPLE ONLY — ":"")+"Destiny 2 inventory snapshot · part "+(page+1)+"/"+parts.length,"Goal: "+$("#goal").value,"Filter: "+type+(q?" / "+q:""),...parts[page]].join("\\n"):"";
 }
-function setup(r){$("#connection").textContent=!r.ready?"Live Bungie setup is pending. The sample below lets you test sharing without linking an account.":r.signed?"Bungie connected. Read your vault when you’re ready.":"Connect through Bungie to read your character inventory and vault.";$("#connect").hidden=!r.ready||r.signed;$("#reload").hidden=!r.signed;$("#logout").hidden=!r.signed;}
+function setup(r){$("#connection").textContent=!r.ready?"Live Bungie setup is pending. The sample below lets you test sharing without linking an account.":r.signed?"Bungie connected. Read your vault when you’re ready.":"Connect through Bungie to read your character inventory and vault.";$("#connect").hidden=!r.ready||r.signed;$("#reload").hidden=!r.signed;$("#download").hidden=!r.signed;$("#logout").hidden=!r.signed;}
+async function download(){
+ const button=$("#download"), status=$("#sync-status");
+ button.disabled=true; status.textContent="Reading a fresh Bungie snapshot…";
+ try{
+  const snapshot=await call("/api/inventory-snapshot");
+  const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:"application/json"}));
+  const link=document.createElement("a");
+  link.href=url; link.download="Buildcraft-Bungie-Inventory.json"; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent="Snapshot ready. Keep it private and use it to generate your next report.";
+ }catch(e){status.textContent=e.message}
+ finally{button.disabled=false}
+}
+$("#download").addEventListener("click",download);
 async function live(){
  const button=$("#reload");button.disabled=true;$("#demo").disabled=true;$("#sync-status").textContent="Reading your Destiny 2 inventory…";
  try{
@@ -116,6 +133,33 @@ async function accountFor(env,s){
  if(!a||!validId(a.membershipId)||!Number.isInteger(a.membershipType)||a.membershipType<1||a.membershipType>254)throw Error("Bungie did not return one unambiguous playable account.");
  return {id:a.membershipId,type:a.membershipType};
 }
+
+// The download uses the same OAuth session as the inventory view. Preserve
+// Bungie's per-instance components so socket offsets survive the handoff.
+async function inventorySnapshot(env, s) {
+ const account=await accountFor(env,s);
+ const manifest=await api("/Destiny2/Manifest/",env);
+ const itemPath=manifest?.jsonWorldComponentContentPaths?.en?.DestinyInventoryItemDefinition;
+ if(typeof manifest?.version!=="string"||!/^\/common\/destiny2_content\/json\/en\/[a-zA-Z0-9_.-]+\.json$/.test(itemPath))
+  throw Error("Bungie did not return an English item Manifest path.");
+ const profile=await profileFor(account,env,s,"102,200,201,205,300,304,305,310");
+ const characters=profile?.characters?.data;
+ const inventories=profile?.characterInventories?.data;
+ const equipment=profile?.characterEquipment?.data;
+ const vault=profile?.profileInventory?.data?.items;
+ const ids=Object.keys(characters||{});
+ if(!Array.isArray(vault)||!ids.length||
+    [inventories,equipment].some(group=>Object.keys(group||{}).length!==ids.length||
+      ids.some(id=>!Array.isArray(group?.[id]?.items))))
+  throw Error("Bungie did not return complete vault, character and equipped inventory.");
+ const copyItem=({itemHash,itemInstanceId,bucketHash,location,state})=>({itemHash,itemInstanceId,bucketHash,location,state});
+ return {format:"buildcraft-bungie-v1", capturedAt:new Date().toISOString(),
+  manifest:{version:manifest.version,itemPath},
+  vault:vault.map(copyItem),
+  characters:ids.map(id=>({classType:characters[id].classType,inventory:inventories[id].items.map(copyItem),
+   equipment:equipment[id].items.map(copyItem)})),
+  components:Object.fromEntries(["instances","stats","sockets","reusablePlugs"].map(name=>[name,profile.itemComponents?.[name]?.data??null]))};
+}
 const accountKey=a=>a.type+":"+a.id;
 async function playerScope(env,user,a){
  const h=await crypto.subtle.importKey("raw",text.encode(env.BUILDCRAFT_SESSION_KEY),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -123,7 +167,7 @@ async function playerScope(env,user,a){
 }
 const previewURL=p=>"https://app.destinyitemmanager.com/loadouts?"+new URLSearchParams({loadout:JSON.stringify(p)});
 
-const profileFor=(a,env,s)=>api("/Destiny2/"+a.type+"/Profile/"+a.id+"/?components=102,200,201,205",env,s.token);
+const profileFor=(a,env,s,components="102,200,201,205")=>api("/Destiny2/"+a.type+"/Profile/"+a.id+"/?components="+components,env,s.token);
 async function transfer(a,env,s,item,characterId,toVault){
  const r=await fetch(BUNGIE+"/Platform/Destiny2/Actions/Items/TransferItem/",{
   method:"POST",headers:{"X-API-Key":env.BUNGIE_API_KEY,Authorization:"Bearer "+s.token,"Content-Type":"application/json"},
@@ -264,6 +308,12 @@ export default {async fetch(req,env,reportBuilds){
    const seconds=Math.min(3500,Number(d.expires_in));
    return go("/?bungie=connected",[...clear,["Set-Cookie",cookie(SESSION,await seal({token:d.access_token,exp:Date.now()+seconds*1000},env,user,SESSION),seconds)]]);
   }
+  if(method==="GET"&&path==="/api/inventory-snapshot"){
+   const s=await session();
+   if(!s)return reply({error:"Reconnect Bungie to download your inventory."},"application/json",401);
+   return reply(await inventorySnapshot(env,s),"application/json",200,
+    {"Content-Disposition":'attachment; filename="Buildcraft-Bungie-Inventory.json"'});
+  }
   if(method==="GET"&&(path==="/api/gear"||path==="/api/defs")){
    const s=await session();
    if(!s)return reply({error:"Reconnect Bungie to read your vault."},"application/json",401);
@@ -289,6 +339,6 @@ export default {async fetch(req,env,reportBuilds){
  }catch(e){
   if(path==="/bungie/return")return go("/?bungie=failed",[["Set-Cookie",cookie(STATE,"",0)]]);
   const known=["Bungie","No Destiny","Multiple","Reconnect"];
-  return reply({error:known.some(p=>e.message?.startsWith(p))?e.message:"Could not read Bungie data. Try again in a moment."},"application/json",502);
+  return reply({error:known.some(p=>e.message?.startsWith(p))?e.message:"Could not read Bungie data. Try again in a moment."},"application/json",e.status===401?401:502);
  }
 }};

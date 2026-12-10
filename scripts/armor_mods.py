@@ -53,7 +53,7 @@ def plan(focus, armor, weapons, route, distance, energy_policy="target"):
     A={x["name"] for x in route["aspects"]}
     out={}
     def add(s,n):
-        if n and n in MODS and MODS[n]["cost"]+budget(out[s])<=(out[s]["capacity"] or 10):
+        if n and n in MODS and MODS[n]["cost"]+budget(out[s])<=(out[s]["capacity"] or 0):
             out[s]["mods"].append(n)
     for s in SLOTS:
         cap=b[DIM_SLOTS[s]].get("energy")
@@ -107,13 +107,15 @@ def plan(focus, armor, weapons, route, distance, energy_policy="target"):
                   ("Super","Grenade","Health","Weapons","Super") if boss else
                   ("Health","Grenade","Health","Health","Class"))
     for s,stat in zip(SLOTS,stat_order):
-        left=(out[s]["capacity"] or 10)-budget(out[s])
+        left=(out[s]["capacity"] or 0)-budget(out[s])
         if left>=3:out[s]["stat_mod"]=f"{stat} Mod"
         elif left>=1:out[s]["stat_mod"]=f"Minor {stat} Mod"
     # Record an actually usable subset when target and current capacity differ.
     for s in SLOTS:
         row=out[s]
         current=row["current_capacity"]
+        if energy_policy=="current" and current is None:
+            row["note"]=" ".join([row.get("note",""),"Current energy is unknown. Verify capacity in game before choosing mods."]).strip()
         if energy_policy!="target" or current==row["capacity"]:continue
         notes=[]
         if current is None:notes.append("Current energy not exported. Verify this piece can reach the target before spending materials.")
