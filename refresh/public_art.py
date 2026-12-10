@@ -43,14 +43,14 @@ def content_type(raw):
     return None
 
 
-def thumbnails(requests, *, budget=3.0, opener=None):
+def thumbnails(requests, *, budget=7.0, opener=None):
     if not requests or budget <= 0:
         return {}
     limit = time.monotonic() + budget
     opener = opener or build_opener(NoRedirect())
 
     def read(path):
-        timeout = min(1.6, limit - time.monotonic())
+        timeout = min(3.0, limit - time.monotonic())
         if timeout <= 0:
             return None
         try:
@@ -61,7 +61,7 @@ def thumbnails(requests, *, budget=3.0, opener=None):
             return None
 
     paths = dict.fromkeys(requests.values())
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=12)
     images = {}
     work = {pool.submit(read, path):path for path in paths}
     try:
