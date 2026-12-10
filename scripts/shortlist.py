@@ -256,6 +256,8 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             if c["Exodus Down"]>=2 and c["Twofold Crown"]>=2:value+=({"scarce":2,"normal":15,"plentiful":23}[ammo]) if focus=="survival" else 3
             if c["Exodus Down"]>=2 and c["Pantheos Resplendent"]>=2:value+=({"scarce":0,"normal":5,"plentiful":8}[ammo]) if focus=="survival" else 2
         return value
+    # Each piece's score is invariant across partial loadouts in this search.
+    base_score = {id(piece): rank(piece) for pool in by.values() for piece in pool}
     partial=[(0,(),collections.Counter(),False)]
     for slot in ARMOR_SLOTS:
         nxt=[]
@@ -264,7 +266,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
                 if i["exotic"] and ex:continue
                 n=c.copy()
                 if i["set_candidate"]:n[i["set_candidate"]]+=1
-                nxt.append((score+rank(i),build+(i,),n,ex or i["exotic"]))
+                nxt.append((score+base_score[id(i)],build+(i,),n,ex or i["exotic"]))
         nxt.sort(key=lambda x:x[0]+set_bonus(x[2])+sum(3 for n in x[2].values() if n==1 and focus not in PVP),reverse=True)
         if slot==ARMOR_SLOTS[-1] and len(nxt)>beam:
             best_shape={}

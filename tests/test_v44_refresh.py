@@ -12,6 +12,7 @@ sys.path.insert(0,str(ROOT/"refresh"))
 from test_v43_bungie_inventory import fixture,WEAPON_ID
 from rank_report import generate
 from manifest_stream import selected_items
+from manifest_cache import public_manifest
 from public_art import thumbnails
 from inventory import normalize_bungie
 from service import app
@@ -69,6 +70,38 @@ class Refresh(unittest.TestCase):
             with self.assertRaises(ValueError): selected_items(io.BytesIO(bad),capture,chunk_size=17)
         with self.assertRaisesRegex(ValueError,"size limit"):
             selected_items(io.BytesIO(data),capture,limit=40)
+
+    def test_manifest_cache_reuses_only_valid_public_version(self):
+        capture, items = fixture()
+        payload = json.dumps(items).encode()
+        first_calls = []
+        def fetch(url, timeout):
+            first_calls.append(url)
+            return io.BytesIO(payload if url.endswith("/1.json") else payload[:-1])
+        with tempfile.TemporaryDirectory() as folder:
+            cache = pathlib.Path(folder)
+            f = "https://www.bungie.net/1.json"
+            def read(url):
+                with public_manifest(url, cache, fetch) as source:
+                    return selected_items(source, capture)
+            original = read(f)
+            separate_capture = {"vault":[{"itemHash": 302}]}
+            with public_manifest(f, cache, fetch) as source:
+                different = selected_items(source, separate_capture)
+            self.assertEqual(different, {"302": original["302"]})
+            self.assertEqual(first_calls, [f])
+            self.assertEqual(next(cache.glob("*.json")).read_bytes(), payload)
+            changed = "https://www.bungie.net/2.json"
+            with self.assertRaises(ValueError):
+                read(changed)
+            with self.assertRaises(ValueError):
+                read(changed)
+            self.assertEqual(first_calls, [f, changed, changed])
+            self.assertEqual(len(list(cache.iterdir())), 1)
+            with public_manifest(changed, cache, lambda *a, **kw: io.BytesIO(payload)) as source:
+                self.assertEqual(selected_items(source, capture), original)
+            self.assertEqual(len(list(cache.iterdir())), 1)
+            self.assertEqual(next(cache.glob("*.json")).read_bytes(), payload)
 
     def test_exact_manifest_weapon_and_armor_art_embeds_without_account_data(self):
         capture,items=fixture()

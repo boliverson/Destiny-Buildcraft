@@ -87,7 +87,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def load_inventory(paths, local_items=None, *, public_items_reader=None):
+def load_inventory(paths, local_items=None, *, public_items_reader=None, public_items_source=None):
     if len(paths) != 1 or paths[0].suffix.lower() != ".json":
         if local_items:
             raise ValueError("--bungie-items requires one Bungie inventory JSON.")
@@ -105,7 +105,9 @@ def load_inventory(paths, local_items=None, *, public_items_reader=None):
     else:
         # Only the public content path goes over the network. Never transmit
         # the inventory, an instance ID, a cookie, or a credential.
-        with build_opener(NoRedirect()).open("https://www.bungie.net" + item_path, timeout=60) as src:
+        url = "https://www.bungie.net" + item_path
+        source = public_items_source(url) if public_items_source else build_opener(NoRedirect()).open(url, timeout=60)
+        with source as src:
             items = (public_items_reader(src, snapshot) if public_items_reader is not None
                      else read_json(src, 250 * 1024 * 1024))
     result = normalize_bungie(snapshot, items, local_manifest=bool(local_items))

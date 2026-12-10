@@ -1,6 +1,7 @@
 """Turn a fresh Bungie capture into manual build cards without another ranking engine."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ import public_art
 from preview_recipes import preview_recipes
 from inventory import load_inventory
 from manifest_stream import selected_items
+from manifest_cache import public_manifest
 import pvp_fit
 import render_report as report
 import shortlist
@@ -153,7 +155,9 @@ def generate(capture, player, subclass, mode, *, fixture_items=None, include_art
         picked=selected_items(source,snapshot)
         definitions.update(picked)
         return picked
-    inv = load_inventory([capture], fixture_items, public_items_reader=read_definitions)
+    cache_dir = os.environ.get("BUILDCRAFT_PUBLIC_MANIFEST_CACHE")
+    source = (lambda url: public_manifest(url, Path(cache_dir))) if cache_dir else None
+    inv = load_inventory([capture], fixture_items, public_items_reader=read_definitions, public_items_source=source)
     if fixture_items is not None:
         definitions=json.loads(fixture_items.read_text())
     if not inv.provenance.get("handoff_eligible") and fixture_items is None:
