@@ -377,9 +377,11 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         elif distance=="close" and w["type"]=="Sword":val+=8
         perk_fit=exotic_weapon_fit.fit(w,focus,sub,distance,phase,encounter)
         return val+synergy+(w["tier"] or 0)*.9+power+perk_fit["base_points"]+perk_fit["catalyst_points"]
+    grades={id(w):grade(w) for w in items}
+    def score_weapon(w):return grades[id(w)]
     by={}
     for slot in WEAPON_SLOTS:
-        rs=sorted((i for i in items if i["slot"]==slot),key=grade,reverse=True)
+        rs=sorted((i for i in items if i["slot"]==slot),key=score_weapon,reverse=True)
         by[slot]=[]
         seen=collections.Counter()
         for i in rs:
@@ -409,6 +411,16 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         # crowds a slot, especially when the required weapon uses the Exotic slot.
         for i in [w for w in rs if not w["exotic"]][:4]:
             if i not in by[slot]:by[slot].append(i)
+        # Reserve a small comparison pool independently of the general cut.
+        # Different copies of the same Exotic must not consume both places.
+        names=set()
+        for i in rs:
+            if not i["exotic"]:continue
+            name=exotic_pool.key(i["name"])
+            if name in names:continue
+            names.add(name)
+            if i not in by[slot]:by[slot].append(i)
+            if len(names)==2:break
     missing=[s for s in WEAPON_SLOTS if not by[s]]
     if missing:return [],missing
     out=[]
@@ -416,8 +428,7 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         seed,validate_matrix,requested=matrix
         # Grade the confirmed inventory by slot, including options that miss
         # the ordinary default's short combined-route shortlist.
-        by={slot:sorted((w for w in items if w["slot"]==slot and w["availability"]=="exported"),key=grade,reverse=True) for slot in WEAPON_SLOTS}
-    grades={id(w):grade(w) for s in WEAPON_SLOTS for w in by[s]}
+        by={slot:sorted((w for w in items if w["slot"]==slot and w["availability"]=="exported"),key=score_weapon,reverse=True) for slot in WEAPON_SLOTS}
     def score_trio(build):
         special=sum(i["ammo"]=="special" for i in build)
         score=sum(grades[id(w)] for w in build)
@@ -488,16 +499,15 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
                         and tuple(id(x) for x in p[1][:2])==front_ids
                         and p[1][2]["type"]!=top[2]["type"] and p[0]>=out[0][0]-8),None)
             if other:add(other,"Heavy alternative: "+heavy_type,keep_style=True)
-    if focus not in PVP:
-        for want,name in ((True,"Best qualifying Exotic comparison"),(False,"Best all-Legendary comparison")):
-            if not any(any(x["exotic"] for x in a["pieces"])==want for a in result):
-                other=next((p for p in out if any(x["exotic"] for x in p[1])==want),None)
-                if other:add(other,name,keep_style=True)
-        # Consider using the Exotic allowance in any slot rather than having one
-        # Heavy choice hide a materially different primary/special route.
-        for slot in WEAPON_SLOTS:
-            other=next((p for p in out if any(x["exotic"] and x["slot"]==slot for x in p[1])),None)
-            if other and other[0]>=out[0][0]-32:add(other,"Exotic slot comparison: "+slot,keep_style=True)
+    # Keep both rarity lanes in PvP too, without borrowing PvE perk or
+    # Catalyst points. The joint build scorer still picks the winner.
+    for want,name in ((True,"Best qualifying Exotic comparison"),(False,"Best all-Legendary comparison")):
+        other=next((p for p in out if any(x["exotic"] for x in p[1])==want),None)
+        if other:add(other,name,keep_style=True)
+    # Consider spending the Exotic allowance in each slot that has a contender.
+    for slot in WEAPON_SLOTS:
+        other=next((p for p in out if any(x["exotic"] and x["slot"]==slot for x in p[1])),None)
+        if other and other[0]>=out[0][0]-32:add(other,"Exotic slot comparison: "+slot,keep_style=True)
     if len(result)<8:
         for pair in out:
             add(pair,"Different weapon pairing")
@@ -745,6 +755,11 @@ def rank(argv=None, *, inventory_override=None):
                 ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
                 ready=weapon_portfolio.performance([c for r in ready_routes if gear_ready(c:=envelope(r,owned_a,owned_w))])
                 if ready:recommendations["ready"]=prepare(ready,sub,focus)
+        rarity_peer=None
+        if performance:
+            uses_exotic=lambda c:any(x["exotic"] for x in c["weapons"]["pieces"])
+            rarity_peer=weapon_portfolio.performance(
+                c for c in verified if uses_exotic(c)!=uses_exotic(performance) and gear_ready(c))
         exotic_comparison=None
         if focus not in PVP:
             paired=sorted(verified,key=lambda c:c["route"]["combined_score"],reverse=True)
@@ -762,7 +777,7 @@ def rank(argv=None, *, inventory_override=None):
             exotic_comparison={"exotic":lane(True),"legendary":lane(False),"exotic_by_slot":{s:lane(True,s) for s in WEAPON_SLOTS},
                 "rule":"Neither rarity wins automatically. Show effect, activation, Catalyst state, ammo and range; do not substitute a speculative Catalyst into the baseline."}
         comparison=damage_review.shortlist(wc,ranked,ready,args.distance,args.boss_phase,args.heavy_ammo) if focus=="dps" else None
-        report["groups"].append({"recommendations":recommendations,"pve_weapon_comparison":exotic_comparison,"export_ready_fallback":ready,"damage_comparison":comparison,"required_super_unmet": bool(args.require_super and not ranked),"mode":"PvP" if focus in PVP else "PvE","subclass_routes":ranked,"route_armor":{r["armor_index"]:ac[r["armor_index"]] for r in ranked if r["armor_index"]>=args.top},"route_weapons":{r["weapon_index"]:wc[r["weapon_index"]] for r in ranked if r["weapon_index"]>=args.top},"subclass":sub,"focus":focus,"armor":ac[:args.top],"weapons":wc[:args.top],"missing_armor":am,"missing_weapons":wm,"artifact_status":artifact_status,"artifact_aware_order":[w["feel"] for w in sorted(wc[:args.top],key=lambda w:w.get("artifact_aware_score",w["score"]),reverse=True)] if focus not in PVP else []})
+        report["groups"].append({"recommendations":recommendations,"pve_weapon_comparison":exotic_comparison,"weapon_rarity_peer":rarity_peer,"export_ready_fallback":ready,"damage_comparison":comparison,"required_super_unmet": bool(args.require_super and not ranked),"mode":"PvP" if focus in PVP else "PvE","subclass_routes":ranked,"route_armor":{r["armor_index"]:ac[r["armor_index"]] for r in ranked if r["armor_index"]>=args.top},"route_weapons":{r["weapon_index"]:wc[r["weapon_index"]] for r in ranked if r["weapon_index"]>=args.top},"subclass":sub,"focus":focus,"armor":ac[:args.top],"weapons":wc[:args.top],"missing_armor":am,"missing_weapons":wm,"artifact_status":artifact_status,"artifact_aware_order":[w["feel"] for w in sorted(wc[:args.top],key=lambda w:w.get("artifact_aware_score",w["score"]),reverse=True)] if focus not in PVP else []})
         if focus in PVP and performance:
             selected=performance["weapons"]["pieces"]
             runner=next((c["weapons"]["pieces"] for c in sorted(verified,key=lambda c:c["route"]["combined_score"],reverse=True)
@@ -824,7 +839,10 @@ def rank(argv=None, *, inventory_override=None):
         if options:g["weapon_option_routes"]=dict(options)
     if args.weapon_matrix:
         for g in report["groups"]:
+            peer=g.get("weapon_rarity_peer")
             root=g["recommendations"].get("performance")
+            if peer and root and root["route"]["combined_score"]-peer["route"]["combined_score"]<=weapon_portfolio.FIT_MARGIN:
+                prepare(peer,g["subclass"],g["focus"])
             ready=g["recommendations"].get("ready")
             if root is None:continue
             base=root

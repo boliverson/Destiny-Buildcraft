@@ -101,6 +101,35 @@ def fingerprint(row):
     return tuple(p["identify"] for kind in ("armor", "weapons") for p in row[kind]["pieces"])
 
 
+def weapon_exotic(candidate):
+    return next((w for w in candidate["weapons"]["pieces"] if w["exotic"]),None)
+
+
+def weapon_comparison(best, peer, group, shown):
+    exotic=weapon_exotic(best) or weapon_exotic(peer)
+    slot=WEAPON_SLOTS[exotic["slot"]]
+    is_default=weapon_exotic(best) is not None
+    non_exotic=peer if is_default else best
+    index=list(WEAPON_SLOTS).index(exotic["slot"])
+    opponent=non_exotic["weapons"]["pieces"][index]["name"]
+    if is_default:
+        opening=f"The default uses {exotic['name']} ({slot}). Its full build ranked ahead of or tied the best no-Exotic-weapon setup, which used {opponent} there."
+    else:
+        opening=f"The default uses {opponent} ({slot}). Its full build ranked ahead of or tied the best evaluated build with {exotic['name']}."
+    if group["mode"]=="PvP":
+        reason="The estimate uses weapon stats, engagement range and weapon pairing; it does not model this Exotic’s unique effect in PvP."
+    else:
+        fit=exotic.get("exotic_fit",{})
+        if fit.get("base_points") and fit.get("role"):
+            reason=f"Exotic role: {fit['role']}. {fit.get('limitation','')}".strip()
+        elif fit.get("role") and fit.get("limitation"):
+            reason=f"No scenario bonus for the Exotic effect here. {fit['limitation']}"
+        else:
+            reason="The Exotic’s unique effect does not have a curated rating for this goal."
+    close="A checked alternative is available for comparison." if shown else "The other setup is outside the range used for close alternatives."
+    return " ".join((opening,reason,close))
+
+
 def card_set(group, player, family):
     rec = group["recommendations"]
     best = rec.get("performance")
@@ -143,6 +172,18 @@ def card_set(group, player, family):
         if any(p["availability"] != "exported" for k in ("armor","weapons") for p in best[k]["pieces"]):
             if tuple(tuple(p["identify"] for p in ready[k]["pieces"]) for k in ("armor","weapons")) not in already:
                 cards.append(recipe(group,ready,player,main["name"][:64]+" · Confirmed gear","ready"))
+    if peer := group.get("weapon_rarity_peer"):
+        close=best["route"]["combined_score"]-peer["route"]["combined_score"]<=shortlist.weapon_portfolio.FIT_MARGIN
+        if close and tuple(tuple(p["identify"] for p in peer[k]["pieces"]) for k in ("armor","weapons")) not in already:
+            exotic=weapon_exotic(peer)
+            variant="Try "+exotic["name"] if exotic else "No Exotic weapon alternative"
+            cards.append(recipe(group,peer,player,variant[:85],"variety"))
+        # Use the same comparison across the radio variants. It describes the
+        # default, not a made-up head-to-head for every legal combination.
+        if best.get("weapons") and all(p["availability"]=="exported" for p in best["weapons"]["pieces"]):
+            choice=weapon_comparison(best,peer,group,close)
+            for card in cards:
+                card["rank_exotic_note"]=choice
     return cards
 
 

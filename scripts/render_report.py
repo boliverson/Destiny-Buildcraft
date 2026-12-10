@@ -78,6 +78,7 @@ def validate(d):
                 seen_set.add(key)
             if sum(max(x["equipped"] for x in sets["active"] if x["set"]==name) for name in {x["set"] for x in sets["active"]})>5:
                 raise ValueError("Set bonus audit counts more than five pieces.")
+        if "rank_exotic_note" in b:require(b["rank_exotic_note"],"Exotic ranking note",950)
         choice=b.get("weapon_choice")
         if choice is not None:
             if m!="PvE" or not isinstance(choice,dict) or set(choice)!={"exotic","legendary","catalyst","verdict"}:
@@ -793,6 +794,8 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
         role=RECOMMENDATION_ROLES.get(b.get("recommendation_role"))
         if b.get("pvp_map") and b.get("recommendation_role")=="performance":role="Estimated trial pick"
         why,where=pvp_caption(b)
+        if note:=b.get("rank_exotic_note"):
+            why+=f'<details class="build-more"><summary>Why this weapon setup?</summary><p>{esc(note)}</p></details>'
         tags=[t for t in tags if t!=b.get("pvp_map")]
         badges=where+(f'<span class="tag role-badge">{esc(role)}</span>' if role else '')+''.join(f'<span class="tag">{esc(t)}</span>' for t in tags)
         sections={"artifact":""}
