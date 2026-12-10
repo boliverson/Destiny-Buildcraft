@@ -7,6 +7,7 @@ Buildcraft v43 direct inventory is on `main` after PR #1 and the hosted follow-u
 | Direct Bungie inventory | Private download, CLI ranking, and manual setup report. Missing base stats and uncertain perk layouts stay unverified. Live read-only capture and ranking worked; device rendering and in-game spot checks remain to be done. |
 | In-app refresh (v44) | Class, subclass, mode, fresh capture, manual report, and count changes. All subclasses queues single-subclass reports, showing finished ones even if another times out. Each report uses a separate fresh capture. Brief ranker outages get one delayed retry; ranker health checks can run during ranking. Repeated refreshes reuse the same public Manifest on a running ranker. Equivalent Fragment and armor scoring is reused without narrowing candidates. Gear-art coverage is reported; a fresh report from the updated ranker is needed. |
 | Native equip preview (v45) | Read-only preview is integrated in fresh reports for a unique matching character. Requires updating both the ranker and private Site. No gear actions. |
+| Native equip rehearsal (v45) | Synthetic-only confirm, pre-action recheck and exact-copy readback for gear on the selected character. No live route, Bungie permission change or transfers. |
 | Report formats | Mobile web app and downloadable HTML. |
 | Weapon picker | Checked combinations in all three weapon slots; owned substitutions where possible; manual setup in Destiny. |
 | Private Crucible | Roll any PvE or PvP build and jump to its exact setup. No external handoff. |
