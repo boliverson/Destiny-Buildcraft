@@ -241,7 +241,9 @@ def owned_gear_catalog(capture, fixture_items=None):
             slot=slots.get(row.get("Category") if kind=="weapon" else shortlist.armor_slot(row))
             if not slot or len(name)>120:continue
             item=grouped.setdefault((kind,name,cls),{"kind":kind,"name":name,"class":cls,"slots":set(),"elements":set(),
-                 "locations":set(),"copies":0,"icon":""})
+                 "locations":set(),"types":set(),"copies":0,"icon":""})
+            if kind=="weapon" and isinstance(row.get("Type"),str) and 0<len(row["Type"])<=48:
+                item["types"].add(row["Type"])
             owner=row.get("Owner")
             if owner in (*CLASSES,"Vault"):item["locations"].add(owner)
             item["slots"].add(slot)
@@ -252,20 +254,40 @@ def owned_gear_catalog(capture, fixture_items=None):
                 item["icon"]=icon
     values=sorted(grouped.values(),key=lambda r:(r["kind"],r["name"].casefold(),r["class"]))
     for item in values:
-        for field in ("slots","elements","locations"):item[field]=sorted(item[field])
+        for field in ("slots","elements","locations","types"):item[field]=sorted(item[field])
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
     started=monotonic()
-    if player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES:
+    automatic=(player,subclass,mode)==("auto","auto","pve")
+    if not automatic and (player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES):
         raise ValueError("Choose a class, subclass, and mode.")
+    requested_player,requested_subclass=player,subclass
     inv,definitions = load_capture(capture, fixture_items)
     pins = {"weapon": validate(weapon), "armor": validate(armor)}
     anchored=any(pins.values())
     if anchored and (subclass=="all" or mode=="both"):
         raise ValueError("Choose a single subclass and either PvE or PvP.")
     keys = {kind:shortlist.exotic_pool.key(name) for kind,name in pins.items()}
+    if automatic:
+        if not anchored or armor_class not in ("",*CLASSES) or armor_class and not keys["armor"]:
+            raise ValueError("Choose owned gear for automatic Target.")
+        classes=inv.provenance["character_classes"]
+        preferred=inv.provenance.get("preferred_class") or classes[0]
+        if keys["armor"]:
+            matching={r.get("Equippable") for r in inv.rows["armor"]
+                      if shortlist.exotic_pool.key(r["Name"])==keys["armor"]} & set(classes)
+            if armor_class:
+                matching &= {armor_class}
+            if not matching:
+                raise PinUnavailable("PIN_ARMOR_UNKNOWN")
+            player=preferred if preferred in matching else next(cls for cls in classes if cls in matching)
+        else:
+            player=preferred
+        subclass="all"
+    elif armor_class:
+        raise ValueError("Armor class hint is only available for automatic Target.")
     for kind, key in keys.items():
         if not key:
             continue
@@ -281,6 +303,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
     options=[str(capture),"--class",player,"--subclass",subclass,"--mode",mode,
              "--owned-exotics-only","--require-weapon="+keys["weapon"]]
     options += ["--weapon-variety","best-fit"] if anchored else ["--weapon-matrix"]
+    if automatic: options += ["--beam","72"]
     ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored)
     if anchored:
         winner=ranked.get("all_rounder")
@@ -288,7 +311,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
         if winner:
             group,best=winner
             card=recipe(group,best,player)
-            card.update(name=f"{subclass} {player} · Best all-rounder",balanced_fit=True)
+            card.update(name=f"{group['subclass']} {player} · Best all-rounder",balanced_fit=True)
             card["tradeoff"]=(
                 "Balances boss damage, survivability and orb generation."
                 if mode=="pve" else "Balances duels, zone control and mobility."
@@ -303,7 +326,8 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
         raise ValueError("No complete build could be ranked for this inventory.")
     captured = inv.provenance["captured_at"]
     counts = ranked["inventory_counts"]
-    title = f"All subclasses · {player}" if subclass == "all" else f"{subclass} {player}"
+    resolved=cards[0]["subclass"] if automatic else subclass
+    title = f"All subclasses · {player}" if resolved == "all" else f"{resolved} {player}"
     d = {"title":f"{title} · Build Around Gear" if any(pins.values()) else f"{title} · Fresh Bungie builds",
          "summary":f"Ranked {counts['weapon']} weapon copies and {counts['armor']} armor pieces from the current Bungie capture. These are estimated fits, not play-tested winners.",
          "start_here":"Choose weapons and review Build details. Equip manually in Destiny. Only Exotics found in this capture are considered.",
@@ -323,7 +347,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
         path = Path(folder)/"report.html"
         report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images,preview_markers=True)
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
-                "pins":pins,"balancedFit":anchored,"builds":len(cards),"playerClass":player,"subclass":subclass,"mode":mode,"html":path.read_text(),"equipPreview":preview,
+                "pins":pins,"balancedFit":anchored,"builds":len(cards),"playerClass":requested_player,"subclass":requested_subclass,"resolvedClass":player,"resolvedSubclass":resolved,"mode":mode,"html":path.read_text(),"equipPreview":preview,
                 "subclasses": [name for name in SUBS if any(card["subclass"] == name for card in cards)],
                 "gearArt": {"included": len(images), "requested": len(planned)}}
 
@@ -331,15 +355,16 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("player",choices=CLASSES)
-    parser.add_argument("subclass",choices=(*SUBS, "all"))
+    parser.add_argument("player",choices=(*CLASSES,"auto"))
+    parser.add_argument("subclass",choices=(*SUBS, "all","auto"))
     parser.add_argument("mode",choices=MODES)
     parser.add_argument("--catalog",action="store_true")
     parser.add_argument("--weapon",default="")
     parser.add_argument("--armor",default="")
+    parser.add_argument("--armor-class",default="")
     args=parser.parse_args()
     try:
-        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor)
+        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,armor_class=args.armor_class)
     except PinUnavailable as exc:
         result={"pinError":exc.code}
     sys.stdout.write(json.dumps(result,separators=(",",":")))

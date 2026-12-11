@@ -1,5 +1,8 @@
 # Changelog
 
+## Automatic Target
+- Select a compatible class from the armor pick or most recently played character. Compare compatible subclasses for one estimated PvE all-rounder. The catalog exposes weapon type for searches like Arc Sidearm.
+
 ## Owned gear search
 - Add the authenticated ranker catalog for Target, grouping owned copies by name and exposing no instance IDs. Reuse a bounded selection of public item definitions across matching inventory reads.
 

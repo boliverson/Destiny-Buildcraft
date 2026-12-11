@@ -265,6 +265,9 @@ def normalize_bungie(snapshot, items, *, local_manifest=False, now=None):
     notes.extend(f"{count} affected entries: {reason}." for reason, count in sorted(warnings.items()))
     return Inventory(rows, live, {"source": "Bungie", "captured_at": captured.isoformat(),
                                   "manifest_version": version, "handoff_eligible": not stale and not local_manifest,
+                                  "preferred_class": snapshot.get("preferredClass") if snapshot.get("preferredClass") in
+                                  {CLASS[c["classType"]] for c in characters} else None,
+                                  "character_classes": list(dict.fromkeys(CLASS[c["classType"]] for c in characters)),
                                   "notes": notes}, observed_sockets)
 
 
