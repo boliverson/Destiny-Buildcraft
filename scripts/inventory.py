@@ -208,6 +208,10 @@ def normalize_bungie(snapshot, items, *, local_manifest=False, now=None):
                     warnings["missing weapon element or instance performance data"] += 1
             else:
                 row.update(Type=slot, Equippable=cls)
+                state = raw.get("state")
+                # Bungie's ItemState Masterwork bit is independent of tier and energy.
+                if type(state) is int and 0 <= state < 2**31:
+                    row["Masterworked"] = "true" if state & 4 else "false"
                 set_number(row, "Energy Capacity", (instance.get("energy") or {}).get("energyCapacity"))
                 if "Energy Capacity" not in row:
                     warnings["missing armor energy capacity"] += 1

@@ -175,7 +175,7 @@ def item(r,kind,slot):
     pe=perk_entries(r)
     di["copy_suffix"]=vault_compare.suffix(r) or None
     if kind=="armor":
-        di.update(set_candidate=set_name(r),base={s:number(r.get(s+" (Base)")) for s in STATS},shown={s:number(r.get(s)) for s in STATS},energy=number(r.get("Energy Capacity")),archetype=r.get("Archetype") or None,slot_cues=[{"name":p,"selected":a} for p,a in pe],perk_cues=[p for p,a in pe if a and (p.lower().startswith("spirit of ") or p.lower() in ARMOR_EFFECTS or (r["Rarity"]=="Exotic" and pe and p==pe[0][0]))])
+        di.update(masterworked=r.get('Masterworked')=='true',set_candidate=set_name(r),base={s:number(r.get(s+" (Base)")) for s in STATS},shown={s:number(r.get(s)) for s in STATS},energy=number(r.get("Energy Capacity")),archetype=r.get("Archetype") or None,slot_cues=[{"name":p,"selected":a} for p,a in pe],perk_cues=[p for p,a in pe if a and (p.lower().startswith("spirit of ") or p.lower() in ARMOR_EFFECTS or (r["Rarity"]=="Exotic" and pe and p==pe[0][0]))])
     else:
         di.update(definition_hash=r.get("Hash"),rpm=number(r.get("ROF")),mag=number(r.get("Mag")),ammo=(r.get("Ammo") or "").lower(),element=r.get("Element"),perks=[{"name":p,"selected":a} for p,a in pe],duel_stats={k:number(r.get(k)) for k in ("Range","Stability","Handling","AA")},archetype=r.get("Archetype") or None)
     return exotic_weapon_fit.annotate(di,r.get("Hash")) if kind=="weapon" and di["exotic"] else di
@@ -199,13 +199,36 @@ def set_pattern(counts):
     count=sum(n>=2 for n in counts.values())
     return "2 + 2" if count>=2 else "2-piece + off-set" if count else "No active set"
 
-def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False):
+def shown_armor_vector(piece):
+    shown=piece.get("shown",{})
+    return tuple(value if type(value:=shown.get(stat)) is int and 0<=value<=200 else None for stat in STATS)
+
+
+def merge_armor_totals(left,right):
+    # A missing contribution is unknown, not zero.
+    return tuple(None if a is None or b is None else a+b for a,b in zip(left,right))
+
+
+def armor_shape_bonus(totals):
+    """Reward a third high stat most, without an eligibility rule or uncapped bonus."""
+    top=sorted((v for v in totals if v is not None),reverse=True)[:3]
+    reached=sum(v>100 for v in top)
+    # Small near-miss credit keeps promising partial combinations in the search.
+    return 4*min(reached,2)+6*(reached==3)+sum(min(v,101) for v in top)/101
+
+
+MASTERWORK_PREFERENCE = .35
+
+
+def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False,prefer_shape=False):
     if required_exotic:
         pinned=[x for x in items if x["exotic"] and exotic_pool.key(x["name"])==exotic_pool.key(required_exotic) and sub in ALLOWED.get(x["name"],SUBS)]
         if not pinned:return [],["Required Exotic armor not in the eligible inventory pool: "+required_exotic]
         pin_slot=pinned[0]["slot"]
         items=[x for x in items if x in pinned or not x["exotic"] and x["slot"]!=pin_slot]
     by={s:[] for s in ARMOR_SLOTS}; weights=wweights(focus,sub)
+    vectors={id(i):shown_armor_vector(i) for i in items} if prefer_shape else {}
+    track_shape=any(any(v is not None for v in vector) for vector in vectors.values())
     prefs=(PVP_EXOTICS[cls][focus]+PVP_ELEMENT[sub][cls]) if focus in PVP else EXOTICS[cls][sub]["survival" if focus=="orbs" else focus]
     # For heuristic scores only, benchmark missing Exotic stat vectors against a
     # typical owned piece in the same slot. Never write these estimates into base stats.
@@ -223,7 +246,8 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
         ex=(28-3*prefs.index(i["name"])) if i["name"] in prefs else (1 if i["exotic"] else 0)
         if focus=="dps" and i["name"]=="Lucky Pants" and not required_exotic:ex-=24
         if i["name"] in ("Relativism","Stoicism","Solipsism"): ex=5 if not i["perk_cues"] else min(14,ex)
-        return count+ex+power_bias(i,min_power)
+        masterwork=MASTERWORK_PREFERENCE if prefer_shape and i.get("masterworked") is True else 0
+        return count+ex+power_bias(i,min_power)+masterwork
     for slot in ARMOR_SLOTS:
         pool=sorted((i for i in items if i["slot"]==slot and sub in ALLOWED.get(i["name"],SUBS)), key=rank,reverse=True)
         if not pool:return [],[slot]
@@ -233,6 +257,13 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             entries=unique.setdefault(g,[])
             if len(entries)<3:entries.append(i)
         by[slot]=[i for v in unique.values() for i in v]
+        if track_shape:
+            # Keep a bounded representative for each stat so complementary
+            # rolls aren't all discarded by the per-piece shortcut.
+            for k in range(len(STATS)):
+                anchor=max(pool,key=lambda i:vectors[id(i)][k] or 0)
+                if (vectors[id(anchor)][k] or 0)>0 and all(anchor is not i for i in by[slot]):
+                    by[slot].append(anchor)
     def set_bonus(c):
         if focus in PVP:return 0  # Do not assume PvE set perks carry into Crucible.
         value=0
@@ -262,16 +293,18 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
         return value
     # Each piece's score is invariant across partial loadouts in this search.
     base_score = {id(piece): rank(piece) for pool in by.values() for piece in pool}
-    partial=[(0,(),collections.Counter(),False)]
+    partial=[(0,(),collections.Counter(),False,(0,)*len(STATS),0)]
     for slot in ARMOR_SLOTS:
         nxt=[]
-        for score,build,c,ex in partial:
+        for score,build,c,ex,totals,_ in partial:
             for i in by[slot]:
                 if i["exotic"] and ex:continue
                 n=c.copy()
                 if i["set_candidate"]:n[i["set_candidate"]]+=1
-                nxt.append((score+base_score[id(i)],build+(i,),n,ex or i["exotic"]))
-        nxt.sort(key=lambda x:x[0]+set_bonus(x[2])+sum(3 for n in x[2].values() if n==1 and focus not in PVP),reverse=True)
+                updated=merge_armor_totals(totals,vectors[id(i)]) if track_shape else totals
+                preference=armor_shape_bonus(updated) if track_shape else 0
+                nxt.append((score+base_score[id(i)],build+(i,),n,ex or i["exotic"],updated,preference))
+        nxt.sort(key=lambda x:x[0]+x[5]+set_bonus(x[2])+sum(3 for n in x[2].values() if n==1 and focus not in PVP),reverse=True)
         if slot==ARMOR_SLOTS[-1] and len(nxt)>beam:
             best_shape={}
             for entry in nxt:best_shape.setdefault(set_pattern(entry[2]),entry)
@@ -280,16 +313,21 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             partial.extend(x for x in best_shape.values() if id(x[1]) not in seen_pieces)
         else:partial=nxt[:beam]
     def score(x):
-        value,build,c,_=x
+        value,build,c,_,_,preference=x
         total=sum(i["base"]["Health"] or 0 for i in build)
         if focus not in ("dps",*PVP):value-=max(total-100,0)*.36
-        return value+set_bonus(c)
+        return value+preference+set_bonus(c)
     out=[]
     for x in sorted(partial,key=score,reverse=True):
-        _,b,c,_=x
+        _,b,c,_,shown,_=x
         key=(next((i["name"] for i in b if i["exotic"]),None),tuple(sorted((k,min(n,4)) for k,n in c.items() if n>=2)))
         if any(k==key for k,_ in out):continue
-        out.append((key,{"score":round(score(x),2),"pieces":b,"set_pattern":set_pattern(c),"recognized_sets":{k:n for k,n in c.items() if n>=2},"set_effects":[{"set":k,**p,"evaluation":"verify playlist" if focus in PVP else ("verify tooltip; unscored" if p["role"]=="unreviewed" else "conditional, not included in base stats")} for k,count in c.items() for p in SET_RULES.get(k,[]) if count>=p["pieces"]], "base_totals":{s:sum(i["base"][s] for i in b) if all(i["base"][s] is not None for i in b) else None for s in STATS}}))
+        evidence={"armor_preference":{
+            "over_100":[name for name,n in zip(STATS,shown) if track_shape and n is not None and n>100],
+            "has_stats":track_shape and any(n is not None for n in shown),
+            "masterworked":sum(p.get("masterworked") is True for p in b),
+        }} if prefer_shape else {}
+        out.append((key,{**evidence,"score":round(score(x),2),"pieces":b,"set_pattern":set_pattern(c),"recognized_sets":{k:n for k,n in c.items() if n>=2},"set_effects":[{"set":k,**p,"evaluation":"verify playlist" if focus in PVP else ("verify tooltip; unscored" if p["role"]=="unreviewed" else "conditional, not included in base stats")} for k,count in c.items() for p in SET_RULES.get(k,[]) if count>=p["pieces"]], "base_totals":{s:sum(i["base"][s] for i in b) if all(i["base"][s] is not None for i in b) else None for s in STATS}}))
     # Keep both endgame set layouts in the joint armor/weapon comparison,
     # rather than letting minor variants of the winning layout crowd them out.
     preferred=out[:8]
@@ -635,7 +673,7 @@ def automatic_vault_usage(report,data):
         pair("PvE Solar Well + 1K variant",seed.get("candidate"))
     return usage
 
-def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False, target_pvp=False):
+def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False, target_pvp=False, prefer_armor_shape=False):
     aa=argparse.ArgumentParser(description=__doc__)
     aa.add_argument("paths",nargs="+",type=pathlib.Path)
     aa.add_argument("--class",dest="cls",choices=CLASSES)
@@ -675,6 +713,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
     aa.add_argument("--beam",type=int,choices=range(32,1601),default=240,metavar="32..1600")
     args=aa.parse_args(argv)
     args.target_pvp=target_pvp and args.mode=="pvp"
+    args.prefer_armor_shape=prefer_armor_shape
     explicit_distance=args.distance
     args.distance=explicit_distance or ("mixed" if args.mode=="pvp" else "ranged")
     def range_for(focus):
@@ -765,7 +804,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
                 sub,focus,w["pieces"],a["recognized_sets"],args.artifact,conditions,r["super"]["element"],strict_context=True)
         return c
     for sub,focus in itertools.product(SUBS if args.subclass=="all" else (args.subclass,),domain if args.focus=="all" else (args.focus,)):
-        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp) if cls else ([],list(ARMOR_SLOTS))
+        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp,prefer_shape=args.prefer_armor_shape) if cls else ([],list(ARMOR_SLOTS))
         wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,target_ttk=args.target_pvp)
         if balanced:
             balanced_inputs.setdefault(sub,{})[focus] = (armor, weapons, range_for(focus))
@@ -802,7 +841,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             if gear_ready(performance):
                 recommendations["ready"]=performance
             else:
-                owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter)
+                owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,prefer_shape=args.prefer_armor_shape)
                 owned_w,_=weapon_candidates(export_weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots)
                 ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
                 ready=weapon_portfolio.performance([c for r in ready_routes if gear_ready(c:=envelope(r,owned_a,owned_w))])
@@ -924,7 +963,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
                                     {t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,
                                     args.heavy_ammo,seed["must_use_weapon"],True,("fireteam",*args.encounter),perk_snapshots)
         aa_rows, am = armor_candidates(armor,cls,"Solar","dps",args.beam,args.min_power,args.ammo,
-                                       seed["consider_exotic"] or "")
+                                       seed["consider_exotic"] or "",prefer_shape=args.prefer_armor_shape)
         context=(set(args.encounter)-{"solo"})|{"fireteam"}
         routes=subclass_advisor.rank(cls,"Solar","dps",aa_rows,wa,context,args.distance,None,args.unlocked_fragment,1,seed["must_use_super"],required_grenade=args.require_grenade)
         if routes:

@@ -74,7 +74,7 @@ def scored_candidates(cls,sub,groups,inputs,args):
     def armor_score(f,ids):
         armors={p["identify"]:p for p in inputs[f][0]}
         pool,_=sl.armor_candidates([armors[i] for i in ids],cls,sub,f,args.beam,args.min_power,
-                                   args.ammo,args.require_exotic,args.encounter,target_stats=getattr(args,"target_pvp",False))
+                                   args.ammo,args.require_exotic,args.encounter,target_stats=getattr(args,"target_pvp",False),prefer_shape=getattr(args,"prefer_armor_shape",False))
         return pool[0]["score"] if pool else None
 
     alternatives, vectors=[],[]

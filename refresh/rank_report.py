@@ -130,6 +130,19 @@ def recipe(group, candidate, player, variant=None, role="performance"):
                                   or "Use the listed Aspects for the stated goal."),
                            "swap_note":"Recheck triggers if you change a Fragment.",
                            "availability":"Check subclass, ability and Fragment unlocks in Destiny."})
+    if priority:=armor.get("armor_preference"):
+        notes=[]
+        if priority["has_stats"]:
+            high=priority["over_100"]
+            if high:
+                notes.append(f"{len(high)} armor {('stat' if len(high)==1 else 'stats')} over 100: {', '.join(high)}.")
+            else:
+                notes.append("No confirmed armor stats over 100.")
+        if priority["masterworked"]:
+            n=priority["masterworked"]
+            notes.append(f"{n} of 5 armor pieces marked Masterworked by Bungie.")
+        if notes:
+            b["armor_sets"]={**b["armor_sets"],"note":b["armor_sets"]["note"]+" "+" ".join(notes)}
     if variant:
         b["variant"] = variant
     if mode == "PvP":
@@ -349,7 +362,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
     options += ["--weapon-variety","best-fit"] if anchored else ["--weapon-matrix"]
     if automatic: options += ["--beam","72","--focus",goal]
     progress.write("rank_candidates")
-    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp")
+    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp",prefer_armor_shape=True)
     progress.write("build_cards")
     if anchored:
         winner=ranked.get("all_rounder")
