@@ -852,9 +852,11 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             "scope":"Armor fit estimates for layouts found in legal candidate search, not DPS or proof of playlist activation."}
     if balanced:
         from balanced_fit import best_all_rounder, best_for_goal
-        winner=(best_all_rounder(cls,portfolio_groups,balanced_inputs,args)
-                if args.focus=="all" else best_for_goal(portfolio_groups))
+        comparison={} if auto_target and args.require_weapon else None
+        winner=(best_all_rounder(cls,portfolio_groups,balanced_inputs,args,comparison=comparison)
+                if args.focus=="all" else best_for_goal(portfolio_groups,comparison=comparison,required_weapon=args.require_weapon))
         if winner:
+            if comparison:report["pinned_element_comparison"]=comparison
             i,c=winner
             group=report["groups"][i]
             report["all_rounder"]=(group,prepare(c,group["subclass"],group["focus"]))

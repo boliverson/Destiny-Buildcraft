@@ -60,6 +60,10 @@ class AutomaticTarget(unittest.TestCase):
         self.assertEqual(r["resolvedClass"],"Hunter")
         self.assertIn(r["resolvedSubclass"],("Prismatic","Stasis"))
         self.assertIn("Renewal Grasps",r["html"])
+        self.assertIn("Why Stasis with an Arc weapon?",r["html"])
+        self.assertIn("No complete Arc setup made the shortlist",r["html"])
+        self.assertIn("Dodging Slows nearby enemies",r["html"])
+        self.assertIn("Fixture 301 stays Arc; it won’t count as Stasis weapon damage.",r["html"])
         self.assertEqual(r["builds"],1)
         with self.assertRaises(PinUnavailable):
             self.go(weapon="Fixture 301",armor="Renewal Grasps",armor_class="Titan")
@@ -124,3 +128,34 @@ class AutomaticTarget(unittest.TestCase):
         self.assertEqual(call("pvp","duels"),"200 OK")
         self.assertEqual(seen[0][0][1:],("auto","auto","pvp"))
         self.assertEqual(seen[0][1]["target_focus"],"duels")
+
+
+    def test_off_element_comparison_happens_in_same_pool(self):
+        for mode in ("pve","pvp"):
+            with self.subTest(mode=mode):
+                r=generate(self.path,"auto","auto",mode,weapon="Fixture 301",fixture_items=self.defs,include_art=False)
+                self.assertEqual(r["builds"],1)
+                self.assertNotIn(r["resolvedSubclass"],("Arc","Prismatic"))
+                self.assertIn("ranked higher overall than the best Arc setup evaluated",r["html"])
+                self.assertIn("Its biggest estimated edge was",r["html"])
+                self.assertIn("Fixture 301 stays Arc",r["html"])
+                self.assertNotIn(WEAPON_ID,r["html"])
+
+    def test_no_mismatch_explanation_for_explore_or_matching_subclass(self):
+        r=generate(self.path,"Warlock","Void","pve",fixture_items=self.defs,include_art=False)
+        self.assertNotIn('<p class="target-element-reason">',r["html"])
+        chosen={"weapons":{"pieces":[{"name":"Fixture 301","element":"Arc"}]}}
+        for subclass in ("Arc","Prismatic"):
+            hint=balanced_fit.pinned_element_comparison(
+                [((0,chosen),[4])],[{"subclass":subclass}],[(1,0)],[12],
+                ["duels"],0,"fixture 301")
+            self.assertEqual(hint,{})
+
+    def test_tied_matching_subclass_is_not_claimed_as_outperformed(self):
+        chosen={"weapons":{"pieces":[{"name":"Fixture 301","element":"Arc"}]}}
+        groups=[{"subclass":"Stasis"},{"subclass":"Arc"}]
+        hint=balanced_fit.pinned_element_comparison(
+            [((0,chosen),[4]),((1,chosen),[4])],groups,[(1,0),(1,0)],[12],
+            ["duels"],0,"fixture 301")
+        self.assertEqual(hint["comparison"],"tied")
+        self.assertNotIn("edge",hint)
