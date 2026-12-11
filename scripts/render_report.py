@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 28954)
-Total output lines: 1573
-
 #!/usr/bin/env python3
 """Render a curated Buildcraft JSON report to PDF and an offline HTML build browser."""
 import argparse, base64, collections, datetime, html, io, json, pathlib, re, sys
@@ -829,7 +826,50 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
                 picks=''.join(f'<li><strong>T{x["tier"]} {esc(x["name"])}:</strong> {esc(x["effect"])}</li>' for x in art.get("picks",[]))
                 label=art.get("name") or "No Artifact"
                 slot_note=" · 7/7 planned" if len(art.get("picks",[]))==7 else ""
-                sections["artifact"]=f'<dt>Artifact</dt><dd><strong>{esc(label)}</strong> · {esc(art["status"])}{slot_note}'+(f'<ul style="margin:.12rem 0;padding-left:1.2rem">{picks}</ul>' if picks else ' ')+f'<span class="muted">Fallback: {esc(art["fallback"])}</spa…954 tokens truncated…and not b.get("weapon_matrix_default") else ""
+                sections["artifact"]=f'<dt>Artifact</dt><dd><strong>{esc(label)}</strong> · {esc(art["status"])}{slot_note}'+(f'<ul style="margin:.12rem 0;padding-left:1.2rem">{picks}</ul>' if picks else ' ')+f'<span class="muted">Fallback: {esc(art["fallback"])}</span></dd>'
+            if k=="armor" and "armor_sets" in b:
+                fields.append('<dt>Armor set bonuses</dt><dd><ul>'+''.join('<li>'+esc(line)+'</li>' for line in set_lines(b))+'</ul></dd>')
+            copies=b.get(k+"_copies")
+            if copies:
+                fields.append('<dt>Find these '+k+' copies</dt><dd><ul>'+''.join('<li>'+esc(line)+'</li>' for line in copies)+'</ul></dd>')
+            if k=="armor" and b.get("armor_effects"):fields.append(f'<dt>Armor perk triggers</dt><dd>{esc(b["armor_effects"])}</dd>')
+            if k=="weapons" and b.get("weapon_choice"):
+                q=b["weapon_choice"]
+                rows=''.join(f'<li><strong>{esc(label)}:</strong> {esc(q[key])}</li>' for key,label in (("exotic","Exotic"),("legendary","Legendary"),("catalyst","Catalyst"),("verdict","Why this wins here")))
+                fields.append(f'<dt>Exotic vs. Legendary</dt><dd><ul>{rows}</ul></dd>')
+            if k=="weapons" and b.get("weapon_performance"):
+                rows=''.join(f'<li><strong>{esc(x["label"])}:</strong> {esc(x["result"])}</li>' for x in b["weapon_performance"])
+                fields.append(f'<dt>Weapon performance</dt><dd><ul>{rows}</ul></dd>')
+            if k=="weapons" and b.get("weapon_options"):
+                lines=''.join('<li><strong>'+esc(x["label"])+':</strong> '+esc(x["weapons"])+' <span class="muted">'+esc(x["tradeoff"])+'</span></li>' for x in b["weapon_options"])
+                fields.append('<dt>Weapon alternatives</dt><dd><ul style="margin:.15rem 0;padding-left:1.2rem">'+lines+'</ul></dd>')
+            sections[k]=''.join(fields)
+        drawers=''.join(f'<details class="build-more"><summary>{label}</summary><dl>'+''.join(sections[k] for k in keys)+'</dl></details>'
+                        for label,keys in (("Subclass, abilities and fragments",("setup",)),
+                                           ("Armor sets, mods and stat targets",("armor","mods")),
+                                           ("Artifact and perk picks",("artifact",)),
+                                           ("Weapon rolls and alternatives",("weapons",)),
+                                           ("Rotation and tradeoffs",("rotation","tradeoff"))) if any(sections[k] for k in keys))
+        attrs=' '.join(f'data-{k}="{esc(b[k].lower())}"' for k in ("mode","subclass","focus"))
+        situ=esc('|'.join(k.lower() for k in b.get("situations",[])))
+        headline=gear_tiles(b,{dim_handoff.SLOT_LABELS[slot]:icon for slot,icon in card_art[i].items()})
+        if note:=b.get("element_fit_note"):
+            headline+=f'<p class="muted">{esc(note)}</p>'
+        choice=(f' data-choice-label="{esc(b.get("choice_label","Recommended setup"))}" data-choice-summary="{esc(b.get("choice_summary",""))}"' if i in group_indexes else '')
+        if b.get("weapon_matrix_id"):
+            choice+=f' data-matrix-selection="{esc(json.dumps(build_choices.tuple_for(b),ensure_ascii=True))}"'
+            if b.get("weapon_matrix_default"):choice+=' data-matrix-default="true"'
+        if i in radio_indexes:
+            body=(why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>')
+            title=f'<noscript><h2>{esc(b["name"])}</h2></noscript>'
+        else:
+            body=why+f'<details class="build-more build-compact" open><summary>Build details</summary>{headline}{drawers}</details>'
+            title=f'<div class="tags">{badges}</div><h2>{esc(b["name"])}</h2>'
+        if reason:=b.get("target_element_reason"):
+            title+=f'<p class="target-element-reason"><strong>{esc(reason["title"])}</strong><span>{esc(reason["text"])}</span></p>'
+        if preview_markers:
+            body+=f'<!--equip-preview:{i}-->'
+        initially_hidden=" hidden" if b.get("weapon_matrix_id") and not b.get("weapon_matrix_default") else ""
         elements[i]=f'<article class="build" id="setup-{i}"{initially_hidden}{choice} {attrs} data-situations="{situ}" style="--stripe:{COLORS[b["subclass"]]}">{title}{body}</article>'
     cards_html=[]
     for root,indexes in family.items():
