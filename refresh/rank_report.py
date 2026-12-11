@@ -152,6 +152,8 @@ def recipe(group, candidate, player, variant=None, role="performance"):
         b["pvp_map"] = fit["map_fit"]
         b["pvp_why"] = pvp_fit.reason(focus, fit["distance"], guns, None)
         b["situations"] = [fit["map_fit"]]
+        if note:=route.get("pvp_synergy"):
+            b["pvp_why"]=(b["pvp_why"]+" "+note)[:450]
         b["rotation"] = b["pvp_why"]
         b["artifact"] = {"status":"unknown","picks":[],"fallback":"No Artifact effect assumed in PvP."}
     else:
@@ -312,7 +314,7 @@ def owned_gear_catalog(capture, fixture_items=None, *, progress=None):
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None, gear_links=False):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None, gear_links=False, pvp_cache=None):
     progress = progress or RankProgress()
     started=monotonic()
     automatic=(player,subclass)==("auto","auto") and mode in TARGET_FOCUSES
@@ -364,7 +366,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
     options += ["--weapon-variety","best-fit"] if anchored else ["--weapon-matrix"]
     if automatic: options += ["--beam","72","--focus",goal]
     progress.write("rank_candidates")
-    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp",prefer_armor_shape=True)
+    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp",prefer_armor_shape=True,pvp_cache=pvp_cache)
     progress.write("build_cards")
     if anchored:
         winner=ranked.get("all_rounder")
@@ -468,17 +470,32 @@ if __name__ == "__main__":
     parser.add_argument("--armor-class",default="")
     parser.add_argument("--target-focus",default="")
     parser.add_argument("--progress-file",type=Path,help=argparse.SUPPRESS)
+    parser.add_argument("--pvp-memo",type=Path,help=argparse.SUPPRESS)
     args=parser.parse_args()
+    memo={}
+    if args.pvp_memo:
+        try:
+            if args.pvp_memo.stat().st_size<=2*1024*1024:
+                memo.update(json.loads(args.pvp_memo.read_text()))
+        except (OSError,ValueError,TypeError):
+            pass
     progress=RankProgress(args.progress_file)
     try:
         try:
             result=owned_gear_catalog(args.capture,progress=progress) if args.catalog else generate(
                 args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,
-                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress,gear_links=args.gear_links)
+                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress,gear_links=args.gear_links,pvp_cache=memo)
         except PinUnavailable as exc:
             result={"pinError":exc.code}
         progress.write("serialize_result")
         sys.stdout.write(json.dumps(result,separators=(",",":")))
+        if args.pvp_memo and memo:
+            try:
+                payload=json.dumps(memo,separators=(",",":")).encode()
+                if len(payload)<=2*1024*1024:
+                    args.pvp_memo.write_bytes(payload)
+            except OSError:
+                pass
     except Exception as error:
         progress.write(progress.phase,error)
         raise

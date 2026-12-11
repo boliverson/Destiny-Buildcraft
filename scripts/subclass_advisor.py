@@ -1,6 +1,6 @@
 """Rank verified subclass plug combinations with conservative, trigger-aware heuristics."""
 import functools, itertools, json, pathlib
-import build_evidence
+import build_evidence, pvp_synergy
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "references"
 CATALOG = json.loads((ROOT / "subclass-index.json").read_text(encoding="utf-8"))
@@ -274,7 +274,7 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
         return None
     return max(options,key=lambda x:(x[0],x[1]))[2]
 
-def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_element, confirmed, top, required_super="", candidate_filter=None, required_grenade=""):
+def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_element, confirmed, top, required_super="", candidate_filter=None, required_grenade="", *, pvp_interactions=False):
     candidates = []
     if not armor_pool or not weapon_pool:
         return candidates
@@ -294,9 +294,15 @@ def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_el
     for ai, a in enumerate(armor_pool):
         for wi, w in enumerate(weapon_pool):
             tags, ex = gear_data(a,w,focus,encounter,distance)
+            if w.get("interaction_only") and ex not in w["interaction_only"]:continue
             recipe = advise(cls,sub,focus,tags,ex,distance,super_element,unlocks,required_super,names[wi],required_grenade)
             if recipe and (candidate_filter is None or candidate_filter(a,w,recipe)):
                 base = round((a["score"]-a_base)*.62+(w["score"]-w_base),2)
+                if pvp_interactions:
+                    points, note = pvp_synergy.fit(a, w, focus)
+                    if note:
+                        recipe = {**recipe, "pvp_synergy": note}
+                        base = round(base + points, 2)
                 candidates.append({"armor_index":ai,"weapon_index":wi,"gear_score_relative":base,
                                    "combined_score":round(base+.78*recipe["subclass_score"],2),**recipe})
     candidates.sort(key=lambda x:x["combined_score"],reverse=True)

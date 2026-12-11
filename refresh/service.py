@@ -2,6 +2,7 @@
 from diagnostics import RankProgress, log_rank_failure
 from gear_pins import MESSAGES, TARGET_FOCUSES, from_header
 
+import hashlib
 import hmac
 import json
 import os
@@ -17,6 +18,42 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 HERE = Path(__file__).resolve().parent
 MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
+PVP_MEMO_LIMIT = 2 * 1024 * 1024
+PVP_MEMO_SECONDS = 180
+
+
+class RecentPvP:
+    """One short-lived private memo bound to exact capture, class and mode.
+
+    The parent holds bytes only in RAM. The private per-request temp dir is
+    removed after the child exits. The app's rank semaphore bounds concurrency.
+    """
+    def __init__(self):
+        self.entry = None
+        self.lock = threading.Lock()
+        self.expiry = None
+
+    def get(self, key):
+        with self.lock:
+            return self.entry[1] if self.entry and self.entry[0] == key and monotonic() < self.entry[2] else None
+
+    def put(self, key, value):
+        with self.lock:
+            if self.expiry:
+                self.expiry.cancel()
+            entry = (key, value, monotonic() + PVP_MEMO_SECONDS)
+            self.entry = entry
+            def expire():
+                with self.lock:
+                    if self.entry is entry:
+                        self.entry = None
+                        self.expiry = None
+            self.expiry = threading.Timer(PVP_MEMO_SECONDS, expire)
+            self.expiry.daemon = True
+            self.expiry.start()
+
+
+recent_pvp = RecentPvP()
 
 
 def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False, gear_links=False):
@@ -27,18 +64,35 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
         capture = Path(folder) / "inventory.json"
         output = Path(folder) / "result.json"
         diagnostic = Path(folder) / "progress"
+        memo_file = Path(folder) / "pvp-memo.json"
+        memo_key = None
         try:
             capture.write_bytes(snapshot)
+            if not (catalog or weapon or armor) and player != "auto" and mode in ("pvp", "both"):
+                memo_key = (hashlib.sha256(snapshot).digest(), player, mode)
+                if (previous := recent_pvp.get(memo_key)) is not None:
+                    try:
+                        memo_file.write_bytes(previous)
+                    except OSError:
+                        memo_key = None
             with output.open("wb") as stream:
                 subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
                                 "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,
-                                "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else [])+(["--gear-links"] if gear_links else []),
+                                "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else [])+(["--gear-links"] if gear_links else [])+
+                               (["--pvp-memo="+str(memo_file)] if memo_key else []),
                                stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                                timeout=80,check=True,cwd=HERE.parent,env=env)
             RankProgress(diagnostic).write("read_result")
             if not 0 < output.stat().st_size <= MAX_RESULT:
                 raise ValueError("Invalid report size.")
-            return json.loads(output.read_bytes())
+            result = json.loads(output.read_bytes())
+            if memo_key:
+                try:
+                    if memo_file.stat().st_size <= PVP_MEMO_LIMIT:
+                        recent_pvp.put(memo_key, memo_file.read_bytes())
+                except OSError:
+                    pass
+            return result
         except (subprocess.SubprocessError, OSError, ValueError, TypeError) as error:
             log_rank_failure(diagnostic,error,route="catalog" if catalog else "rank",
                              elapsed_ms=int(1000*(monotonic()-started)))

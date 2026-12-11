@@ -1,5 +1,6 @@
 """Bounded multi-slot loadouts; never assemble an unchecked DIM payload in the viewer."""
 import itertools
+import pvp_synergy
 import artifact_advisor, armor_mods, subclass_advisor
 
 SLOTS=("KineticSlot","Energy","Power")
@@ -67,6 +68,7 @@ def routes(eligible_weapons,base,cls,sub,focus,distance,encounter,phase=15,
     fx=next((p["name"] for p in a["pieces"] if p["exotic"]),"")
     context, _=subclass_advisor.gear_data(a,w,focus,encounter,distance)
     def validate(row):
+        if focus in pvp_synergy.FOCUSES and r.get("pvp_synergy") and not any(pvp_synergy.matches(fx,p) for p in row):return False
         if required_weapon and not any(sl.exotic_pool.key(p["name"])==required_weapon for p in row):return False
         if "Lucky Pants"==fx and not any(p["type"]=="Hand Cannon" for p in row[:2]):return False
         if "Gyrfalcon's Hauberk"==fx and any(p["element"]=="Void" for p in w["pieces"][:2]) and not any(p["element"]=="Void" for p in row[:2]):return False
@@ -83,6 +85,8 @@ def routes(eligible_weapons,base,cls,sub,focus,distance,encounter,phase=15,
         if not i and not missed:
             result.append(base);continue
         rr={**r}
+        if focus in pvp_synergy.FOCUSES and r.get("pvp_synergy"):
+            _, rr["pvp_synergy"]=pvp_synergy.fit(a,o,focus)
         rr["armor_mods"]=armor_mods.plan(focus,a,o,rr,distance,mod_energy)
         new_tags,_=subclass_advisor.gear_data(a,o,focus,encounter,distance)
         rr["context"]=sorted((set(r["context"])-set(context))|set(new_tags))
