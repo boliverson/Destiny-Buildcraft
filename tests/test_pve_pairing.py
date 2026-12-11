@@ -26,6 +26,11 @@ class PvEPairing(TestCase):
         self.assertGreater(pve_pairing.adjustment(pve_pairing.role(rocket), pve_pairing.role(primary)), 0)
         self.assertLess(pve_pairing.adjustment(pve_pairing.role(primary), pve_pairing.role(primary)), 0)
         note = pve_pairing.explanation({}, [rocket, primary], "survival", ())
+        renamed = {**rocket, "archetype": "Micro-Missile Frame"}
+        self.assertEqual(pve_pairing.role(rocket), pve_pairing.role(renamed))
+        self.assertEqual(note, pve_pairing.explanation({}, [primary, renamed], "survival", ()))
+        second_special = gun("Sidearm", "special", "Other Special")
+        self.assertNotIn("repeatable Primary", pve_pairing.explanation({}, [renamed, second_special], "survival", ()))
         self.assertIn("Primary fixture is the repeatable Primary", note)
         self.assertIn("Rocket fixture is a rocket sidearm for burst damage when Special ammo is available", note)
 
