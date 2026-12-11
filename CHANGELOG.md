@@ -1,5 +1,9 @@
 # Changelog
 
+## Prefer complementary PvE weapon roles
+- Apply a soft preference for complementary range and ammo in the Kinetic and Energy slots. Same-type weapons are still legal and the report explains the tradeoff. A Primary sidearm and a Special rocket sidearm get credit for different jobs.
+- Give confirmed Twofold Crown ammo healing a small situational preference for carried Special ammo in survival and Orb builds, not a guaranteed brick or heal.
+
 ## Reuse Explore inventory preparation
 - Reuse normalized inventory and only the public metadata needed for report art and exact equip previews across an unchanged Explore snapshot. Keep the existing three-minute bounded private memo; changed snapshots rebuild.
 - Reduce repeated weapon lookups during loadout diversity comparisons without changing candidates, scoring weights, or tie order. PvE still evaluates each subclass independently.

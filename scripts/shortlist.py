@@ -2,7 +2,7 @@
 """Read-only Bungie and DIM inventory planner. Outputs heuristic candidates as JSON; requires only Python 3.9+."""
 import argparse, collections, itertools, json, pathlib, re, sys, zipfile
 from copy import deepcopy
-import pvp_fit, pvp_synergy, weapon_matrix
+import pve_pairing, pvp_fit, pvp_synergy, weapon_matrix
 import build_evidence, exotic_pool, damage_review, weapon_portfolio, exotic_weapon_fit, weapon_perks
 from inventory import input_data, load_inventory
 from gear_copy import location, reader_label
@@ -451,6 +451,8 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
                 # Boss damage is still driven by damage-window fit.
                 points=6 if w["ammo"]=="primary" else 5
             elemental_loop[id(w)]=points
+    roles={id(w):pve_pairing.role(w) for w in items} if focus not in PVP else {}
+    pve_pairs={}
     def score_weapon(w):return grades[id(w)]
     def score_trio(build):
         special=sum(i["ammo"]=="special" for i in build)
@@ -458,6 +460,10 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         if focus in PVP:
             return score+pvp_fit.pair_adjustment(build[:2],focus,distance)
         score+=max(elemental_loop.get(id(build[0]),0),elemental_loop.get(id(build[1]),0))
+        key=id(build[0]),id(build[1])
+        if key not in pve_pairs:
+            pve_pairs[key]=pve_pairing.adjustment(roles[key[0]],roles[key[1]])
+        score+=pve_pairs[key]
         return score+(6 if special==1 else -30 if special==2 else -12 if focus=="dps" else -7)
     if scorer:return score_trio
     by={}
@@ -896,7 +902,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         valid=eligible(focus,bool(args.require_weapon))
         all_ranked=[] if not cls or args.skip_subclass_ranking else subclass_advisor.rank(
             cls,sub,focus,ac,wc,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,
-            len(wc),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=bool(reserves))
+            len(wc),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=bool(reserves), ammo=args.ammo)
         verified=[envelope(r,ac,wc) for r in all_ranked]
         portfolio_groups.append({"mode":"PvP" if focus in PVP else "PvE","subclass":sub,"focus":focus,"candidates":verified})
         if auto_target:
@@ -915,7 +921,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
                 owned_w,_,owned_additions=general(export_weapons,sub,focus,owned=True)
                 owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,prefer_shape=args.prefer_armor_shape,reserve_exotics=tuple(name for name,rows in owned_additions.items() if rows))
                 owned_w=extend_choices(owned_w,owned_additions,owned_a)
-                ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=any(owned_additions.values()))
+                ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=any(owned_additions.values()), ammo=args.ammo)
                 ready=weapon_portfolio.performance([c for r in ready_routes if gear_ready(c:=envelope(r,owned_a,owned_w))])
                 if ready:recommendations["ready"]=prepare(ready,sub,focus)
         rarity_peer=None

@@ -1,6 +1,6 @@
 """Rank verified subclass plug combinations with conservative, trigger-aware heuristics."""
 import functools, itertools, json, pathlib
-import build_evidence, pvp_synergy
+import build_evidence, pve_pairing, pvp_synergy
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "references"
 CATALOG = json.loads((ROOT / "subclass-index.json").read_text(encoding="utf-8"))
@@ -274,7 +274,7 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
         return None
     return max(options,key=lambda x:(x[0],x[1]))[2]
 
-def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_element, confirmed, top, required_super="", candidate_filter=None, required_grenade="", *, pvp_interactions=False):
+def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_element, confirmed, top, required_super="", candidate_filter=None, required_grenade="", *, pvp_interactions=False, ammo="normal"):
     candidates = []
     if not armor_pool or not weapon_pool:
         return candidates
@@ -298,6 +298,8 @@ def rank(cls, sub, focus, armor_pool, weapon_pool, encounter, distance, super_el
             recipe = advise(cls,sub,focus,tags,ex,distance,super_element,unlocks,required_super,names[wi],required_grenade)
             if recipe and (candidate_filter is None or candidate_filter(a,w,recipe)):
                 base = round((a["score"]-a_base)*.62+(w["score"]-w_base),2)
+                if focus in pve_pairing.PVE:
+                    base += pve_pairing.pickup_fit(a,w["pieces"],focus,encounter,ammo)
                 if pvp_interactions:
                     points, note = pvp_synergy.fit(a, w, focus)
                     if note:
