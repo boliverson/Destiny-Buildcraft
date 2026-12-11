@@ -297,7 +297,7 @@ def owned_gear_catalog(capture, fixture_items=None, *, progress=None):
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None, gear_links=False):
     progress = progress or RankProgress()
     started=monotonic()
     automatic=(player,subclass)==("auto","auto") and mode in TARGET_FOCUSES
@@ -421,7 +421,11 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
     art_by, ids=dim_handoff.make_index(inv.rows)
     images, planned = {}, {}
     preview = preview_recipes(sorted(cards, key=report.display_order), art_by, ids, definitions)
-    if include_art and monotonic()-started<67:
+    if gear_links:
+        # Paths come from the public definitions already needed for the snapshot.
+        # No image HTTP calls, no raw copy IDs in this field.
+        planned=public_art.requests_for(cards,art_by,definitions,limit=512)
+    elif include_art and monotonic()-started<67:
         progress.write("gear_art")
         planned=public_art.requests_for(cards,art_by,definitions)
         images=art_fetch(planned)
@@ -432,7 +436,8 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
                 "pins":pins,"balancedFit":anchored, **({"targetFocus":goal} if automatic else {}), "builds":len(cards),"playerClass":requested_player,"subclass":requested_subclass,"resolvedClass":player,"resolvedSubclass":resolved,"mode":mode,"html":path.read_text(),"equipPreview":preview,
                 "subclasses": [name for name in SUBS if any(card["subclass"] == name for card in cards)],
-                "gearArt": {"included": len(images), "requested": len(planned)}}
+                "gearArt": {"included": len(images), "requested": len(planned)},
+                **({"gearIcons": planned} if gear_links else {})}
 
 
 if __name__ == "__main__":
@@ -442,6 +447,7 @@ if __name__ == "__main__":
     parser.add_argument("subclass",choices=(*SUBS, "all","auto"))
     parser.add_argument("mode",choices=MODES)
     parser.add_argument("--catalog",action="store_true")
+    parser.add_argument("--gear-links",action="store_true")
     parser.add_argument("--weapon",default="")
     parser.add_argument("--armor",default="")
     parser.add_argument("--armor-class",default="")
@@ -453,7 +459,7 @@ if __name__ == "__main__":
         try:
             result=owned_gear_catalog(args.capture,progress=progress) if args.catalog else generate(
                 args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,
-                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress)
+                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress,gear_links=args.gear_links)
         except PinUnavailable as exc:
             result={"pinError":exc.code}
         progress.write("serialize_result")

@@ -66,6 +66,7 @@ class RankDiagnostics(unittest.TestCase):
         items["302"]["displayProperties"]["name"] = "Brigand's Law"
         items["302"]["itemTypeDisplayName"] = "Sidearm"
         items["302"]["defaultDamageType"] = 2
+        items["302"]["displayProperties"]["icon"] = "/common/destiny2_content/icons/sidearm.jpg"
         url = "https://www.bungie.net" + capture["manifest"]["itemPath"]
         secret = "fixture-" + "x" * 32
         raw = json.dumps(capture).encode()
@@ -81,9 +82,13 @@ class RankDiagnostics(unittest.TestCase):
                     "HTTP_X_BUILDCRAFT_CLASS": "auto", "HTTP_X_BUILDCRAFT_SUBCLASS": "auto",
                     "HTTP_X_BUILDCRAFT_MODE": "pve", "HTTP_X_BUILDCRAFT_PIN_WEAPON": "Brigand%27s%20Law",
                     "HTTP_X_BUILDCRAFT_TARGET_FOCUS": "all",
+                    "HTTP_X_BUILDCRAFT_GEAR_ART": "links",
                 }, lambda status, _: result.update(status=status)))
         self.assertEqual(result["status"], "200 OK")
         report = json.loads(body)
         self.assertEqual(report["builds"], 1)
         self.assertEqual(report["pins"]["weapon"], "Brigand's Law")
         self.assertIn("Brigand", report["html"])
+        self.assertEqual(report["gearIcons"], {"302": "/common/destiny2_content/icons/sidearm.jpg"})
+        self.assertEqual(report["gearArt"]["included"], 0)
+        self.assertNotIn("data:image/", report["html"])
