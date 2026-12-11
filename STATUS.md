@@ -14,6 +14,7 @@ Buildcraft v43 direct inventory is on `main` after PR #1 and the hosted follow-u
 | Build Around Gear | One inventory-confirmed setup per chosen class, subclass and PvE/PvP mode. Keep one named weapon, one named armor piece, or both; no substitutes or variants. Balances the three existing objectives within the selected mode. The Playtest is the only target for new hosted features. |
 | Elemental weapon fit | PvE build rankings favor an owned matching Primary or Special for repeatable subclass triggers. Other slots can serve a distinct role; PvP keeps its range and pairing model. Cards show damage types and explain off-element Exotic choices. |
 | Weapon picker | Checked combinations in all three weapon slots; owned substitutions where possible; manual setup in Destiny. |
+| Owned gear catalog | Provides Target with grouped owned items, damage types, slots, and locations without exposing instance IDs. A matching public definition subset can be reused for ranking. |
 | Private Crucible | Roll any PvE or PvP build and jump to its exact setup. No external handoff. |
 | Tracked returns | Paused until native loadout application can establish which pieces were borrowed; the web app blocks the retired tracker routes. |
 | Vault Decisions | Recommendations only; synthetic tests exercise exact-copy and build-use protection. |

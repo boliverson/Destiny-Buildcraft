@@ -16,7 +16,7 @@ import dim_handoff
 import public_art
 from preview_recipes import preview_recipes
 from inventory import load_inventory
-from manifest_stream import selected_items
+from manifest_subset import shared_public_subset
 from manifest_cache import public_manifest
 import pvp_fit
 import render_report as report
@@ -215,13 +215,10 @@ def card_set(group, player, family):
     return cards
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
-    started=monotonic()
-    if player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES:
-        raise ValueError("Choose a class, subclass, and mode.")
+def load_capture(capture, fixture_items=None):
     definitions={}
     def read_definitions(source, snapshot):
-        picked=selected_items(source,snapshot)
+        picked=shared_public_subset(source,snapshot,Path(cache_dir) if cache_dir else None)
         definitions.update(picked)
         return picked
     cache_dir = os.environ.get("BUILDCRAFT_PUBLIC_MANIFEST_CACHE")
@@ -231,6 +228,39 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_it
         definitions=json.loads(fixture_items.read_text())
     if not inv.provenance.get("handoff_eligible") and fixture_items is None:
         raise ValueError("Refresh the Bungie capture first.")
+    return inv,definitions
+
+
+def owned_gear_catalog(capture, fixture_items=None):
+    inv,definitions=load_capture(capture,fixture_items)
+    grouped={}
+    for kind,slots in (("weapon",WEAPON_SLOTS),("armor",ARMOR_SLOTS)):
+        for row in inv.rows.get(kind,[]):
+            name=row["Name"]
+            cls="" if kind=="weapon" else row.get("Equippable","")
+            slot=slots.get(row.get("Category") if kind=="weapon" else shortlist.armor_slot(row))
+            if not slot or len(name)>120:continue
+            item=grouped.setdefault((kind,name,cls),{"kind":kind,"name":name,"class":cls,"slots":set(),"elements":set(),
+                 "locations":set(),"copies":0,"icon":""})
+            owner=row.get("Owner")
+            if owner in (*CLASSES,"Vault"):item["locations"].add(owner)
+            item["slots"].add(slot)
+            if row.get("Element"):item["elements"].add(row["Element"])
+            item["copies"]+=1
+            icon=definitions.get(row.get("Hash"),{}).get("displayProperties",{}).get("icon")
+            if not item["icon"] and isinstance(icon,str) and public_art.ICON_PATH.fullmatch(icon):
+                item["icon"]=icon
+    values=sorted(grouped.values(),key=lambda r:(r["kind"],r["name"].casefold(),r["class"]))
+    for item in values:
+        for field in ("slots","elements","locations"):item[field]=sorted(item[field])
+    return {"capturedAt":inv.provenance["captured_at"],"items":values}
+
+
+def generate(capture, player, subclass, mode, *, weapon='', armor='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
+    started=monotonic()
+    if player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES:
+        raise ValueError("Choose a class, subclass, and mode.")
+    inv,definitions = load_capture(capture, fixture_items)
     pins = {"weapon": validate(weapon), "armor": validate(armor)}
     anchored=any(pins.values())
     if anchored and (subclass=="all" or mode=="both"):
@@ -304,11 +334,12 @@ if __name__ == "__main__":
     parser.add_argument("player",choices=CLASSES)
     parser.add_argument("subclass",choices=(*SUBS, "all"))
     parser.add_argument("mode",choices=MODES)
+    parser.add_argument("--catalog",action="store_true")
     parser.add_argument("--weapon",default="")
     parser.add_argument("--armor",default="")
     args=parser.parse_args()
     try:
-        result=generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor)
+        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor)
     except PinUnavailable as exc:
         result={"pinError":exc.code}
     sys.stdout.write(json.dumps(result,separators=(",",":")))
