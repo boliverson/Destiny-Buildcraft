@@ -22,3 +22,6 @@ def from_header(value):
     if not value.isascii() or len(value) > 4320:
         raise ValueError("Invalid gear name.")
     return validate(unquote(value, errors="strict"))
+
+# Automatic Target ranks one mode at a time. An omitted goal keeps the legacy all-rounder.
+TARGET_FOCUSES = {"pve": ("all","survival","dps","orbs"), "pvp": ("all","duels","control","mobility")}

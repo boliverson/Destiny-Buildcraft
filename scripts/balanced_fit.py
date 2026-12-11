@@ -38,14 +38,14 @@ def scored_candidates(cls,sub,groups,inputs,args):
     for f,(a,w,distance) in inputs.items():
         score_trio=sl.weapon_candidates(w,sub,f,args.min_power,distance,set(),args.duel_hp,
                                         args.boss_phase,args.heavy_ammo,variety=False,
-                                        encounter=args.encounter,scorer=True)
+                                        encounter=args.encounter,scorer=True,target_ttk=getattr(args,"target_pvp",False))
         weapon_scores[f]=({p["identify"]:p for p in w},score_trio)
 
     @functools.lru_cache(maxsize=64)
     def armor_score(f,ids):
         armors={p["identify"]:p for p in inputs[f][0]}
         pool,_=sl.armor_candidates([armors[i] for i in ids],cls,sub,f,args.beam,args.min_power,
-                                   args.ammo,args.require_exotic,args.encounter)
+                                   args.ammo,args.require_exotic,args.encounter,target_stats=getattr(args,"target_pvp",False))
         return pool[0]["score"] if pool else None
 
     alternatives, vectors=[],[]
@@ -85,3 +85,11 @@ def best_all_rounder(cls,groups,inputs,args):
         for (n,c),vector in scored_candidates(cls,sub,[g for _,g in members],focus_inputs,args):
             scored.append(((members[n][0],c),vector))
     return scored[choose([scores for _,scores in scored])][0] if scored else None
+
+
+def best_for_goal(groups):
+    """Compare a single goal across subclasses without per-subclass normalization."""
+    def score(entry):
+        _,c=entry
+        return .62*c["armor"]["score"]+c["weapons"]["score"]+.78*c["route"]["subclass_score"]
+    return max(((i,c) for i,g in enumerate(groups) for c in g["candidates"]),key=score,default=None)

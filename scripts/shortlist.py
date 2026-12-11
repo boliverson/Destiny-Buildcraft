@@ -199,7 +199,7 @@ def set_pattern(counts):
     count=sum(n>=2 for n in counts.values())
     return "2 + 2" if count>=2 else "2-piece + off-set" if count else "No active set"
 
-def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=()):
+def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False):
     if required_exotic:
         pinned=[x for x in items if x["exotic"] and exotic_pool.key(x["name"])==exotic_pool.key(required_exotic) and sub in ALLOWED.get(x["name"],SUBS)]
         if not pinned:return [],["Required Exotic armor not in the eligible inventory pool: "+required_exotic]
@@ -209,7 +209,11 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
     prefs=(PVP_EXOTICS[cls][focus]+PVP_ELEMENT[sub][cls]) if focus in PVP else EXOTICS[cls][sub]["survival" if focus=="orbs" else focus]
     # For heuristic scores only, benchmark missing Exotic stat vectors against a
     # typical owned piece in the same slot. Never write these estimates into base stats.
-    def stat_points(i):return sum((i["base"][s] or 0)*w for s,w in weights.items())
+    def stat_points(i):
+        # Bungie supplies shown stats, not verified intrinsic stats. Give them
+        # reduced weight rather than treating already socketed mods as base.
+        return sum((i["base"][s] if i["base"][s] is not None else
+                    .65*(i.get("shown",{}).get(s) or 0) if target_stats else 0)*w for s,w in weights.items())
     bands={slot:sorted(stat_points(x)+2.4*(x["tier"] or 0) for x in items if x["slot"]==slot and x.get("availability")!="assumed") for slot in ARMOR_SLOTS}
     def rank(i):
         count=stat_points(i)+2.4*(i["tier"] or 0)
@@ -304,7 +308,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             note),"pattern":row["set_pattern"]}
     return [b for k,b in out],([] if out else ["No legal five-piece combination found"])
 
-def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False):
+def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False,target_ttk=False):
     if required_weapon:
         pinned=[x for x in items if exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
         if not pinned:return [],["Required weapon not in the eligible inventory pool: "+required_weapon]
@@ -320,7 +324,7 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         b=evidence.get(id(w))
         if not b:return 0
         if focus in PVP:
-            # Bounded evidence tie-break, not a ranking by fastest optimal TTK alone.
+            # Bounded evidence signal, never the fastest optimal TTK alone.
             return max(0,min(3,(1.05-b["optimal_s"])*9)) + max(0,min(1.5,(1.6-b["body_s"])*2))
         return 7*b["dps"]/ceiling if ceiling else 0
     targets=({k:v for k,v in PVP_PERKS.items() if k not in ("kill clip","desperado")} if focus in PVP else PERKS[focus])
@@ -357,7 +361,7 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
             if ammo=="heavy":
                 return val*.20+power+(w["tier"] or 0)*.15+pvp_fit.weapon_adjustment(w,focus,distance)
             stats=(ds["Range"]*.05+ds["Stability"]*.06+ds["Handling"]*.06+ds["AA"]*.035)
-            return val*.62+stats+evidence_bonus(w)*.45+power+(w["tier"] or 0)*.25+pvp_fit.weapon_adjustment(w,focus,distance)
+            return val*.62+stats+evidence_bonus(w)*(2.6 if target_ttk else .45)+power+(w["tier"] or 0)*.25+pvp_fit.weapon_adjustment(w,focus,distance)
         synergy=5 if any(p in cues for p in elements) else 0
         if sub in ELEMENTS and w["element"]==sub:
             synergy+=3
@@ -631,7 +635,7 @@ def automatic_vault_usage(report,data):
         pair("PvE Solar Well + 1K variant",seed.get("candidate"))
     return usage
 
-def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False):
+def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False, target_pvp=False):
     aa=argparse.ArgumentParser(description=__doc__)
     aa.add_argument("paths",nargs="+",type=pathlib.Path)
     aa.add_argument("--class",dest="cls",choices=CLASSES)
@@ -670,6 +674,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
     aa.add_argument("--top",type=int,choices=range(1,9),default=2,metavar="1..8")
     aa.add_argument("--beam",type=int,choices=range(32,1601),default=240,metavar="32..1600")
     args=aa.parse_args(argv)
+    args.target_pvp=target_pvp and args.mode=="pvp"
     explicit_distance=args.distance
     args.distance=explicit_distance or ("mixed" if args.mode=="pvp" else "ranged")
     def range_for(focus):
@@ -760,8 +765,8 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
                 sub,focus,w["pieces"],a["recognized_sets"],args.artifact,conditions,r["super"]["element"],strict_context=True)
         return c
     for sub,focus in itertools.product(SUBS if args.subclass=="all" else (args.subclass,),domain if args.focus=="all" else (args.focus,)):
-        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter) if cls else ([],list(ARMOR_SLOTS))
-        wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots)
+        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp) if cls else ([],list(ARMOR_SLOTS))
+        wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,target_ttk=args.target_pvp)
         if balanced:
             balanced_inputs.setdefault(sub,{})[focus] = (armor, weapons, range_for(focus))
         artifact_status="not evaluated"
@@ -785,7 +790,9 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         verified=[envelope(r,ac,wc) for r in all_ranked]
         portfolio_groups.append({"mode":"PvP" if focus in PVP else "PvE","subclass":sub,"focus":focus,"candidates":verified})
         if auto_target:
-            report["groups"].append({"subclass":sub,"focus":focus,"mode":"PvE"})
+            group={"subclass":sub,"focus":focus,"mode":"PvP" if focus in PVP else "PvE"}
+            if focus in PVP:group["pvp_fit"]={"distance":range_for(focus),"map_fit":pvp_fit.LABEL[range_for(focus)]}
+            report["groups"].append(group)
             continue  # no alternate cards, benchmark display, or mod plans for losing routes
         ranked=[prepare(c,sub,focus)["route"] for c in verified[:args.top]]
         performance=weapon_portfolio.performance(verified)
@@ -844,8 +851,9 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             "chosen_layout":performance["armor"]["set_pattern"] if performance else None,
             "scope":"Armor fit estimates for layouts found in legal candidate search, not DPS or proof of playlist activation."}
     if balanced:
-        from balanced_fit import best_all_rounder
-        winner=best_all_rounder(cls,portfolio_groups,balanced_inputs,args)
+        from balanced_fit import best_all_rounder, best_for_goal
+        winner=(best_all_rounder(cls,portfolio_groups,balanced_inputs,args)
+                if args.focus=="all" else best_for_goal(portfolio_groups))
         if winner:
             i,c=winner
             group=report["groups"][i]

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_choices
-from gear_pins import PinUnavailable, validate
+from gear_pins import PinUnavailable, TARGET_FOCUSES, validate
 import dim_handoff
 import public_art
 from preview_recipes import preview_recipes
@@ -258,11 +258,14 @@ def owned_gear_catalog(capture, fixture_items=None):
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
     started=monotonic()
-    automatic=(player,subclass,mode)==("auto","auto","pve")
+    automatic=(player,subclass)==("auto","auto") and mode in TARGET_FOCUSES
     if not automatic and (player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES):
         raise ValueError("Choose a class, subclass, and mode.")
+    if target_focus and (not automatic or target_focus not in TARGET_FOCUSES[mode]):
+        raise ValueError("Choose a focus for this Target mode.")
+    goal=target_focus or "all"
     requested_player,requested_subclass=player,subclass
     inv,definitions = load_capture(capture, fixture_items)
     pins = {"weapon": validate(weapon), "armor": validate(armor)}
@@ -303,20 +306,51 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
     options=[str(capture),"--class",player,"--subclass",subclass,"--mode",mode,
              "--owned-exotics-only","--require-weapon="+keys["weapon"]]
     options += ["--weapon-variety","best-fit"] if anchored else ["--weapon-matrix"]
-    if automatic: options += ["--beam","72"]
-    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored)
+    if automatic: options += ["--beam","72","--focus",goal]
+    ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp")
     if anchored:
         winner=ranked.get("all_rounder")
         cards=[]
         if winner:
             group,best=winner
             card=recipe(group,best,player)
-            card.update(name=f"{group['subclass']} {player} · Best all-rounder",balanced_fit=True)
-            card["tradeoff"]=(
-                "Balances boss damage, survivability and orb generation."
-                if mode=="pve" else "Balances duels, zone control and mobility."
-            )+" Best estimated fit among evaluated complete setups, not a measured result."
-            card["mods"]="Follow the slot-by-slot mod recommendations. Check unlocks and sockets in Destiny."
+            label="Best all-rounder" if goal=="all" else card["focus"]
+            card.update(name=f"{group['subclass']} {player} · {label}",balanced_fit=(goal=="all"))
+            if goal=="all":
+                reason=("Balances boss damage, survivability and orb generation."
+                        if mode=="pve" else "Balances duels, zone control and mobility.")
+            else:
+                reason={
+                    "survival":"Prioritizes staying alive, including health, protection and repeatable defensive abilities.",
+                    "dps":"Prioritizes boss-window damage from weapons, Super and applicable bonuses.",
+                    "orbs":"Prioritizes repeatable Orb generation and the abilities that support it.",
+                    "duels":"Prioritizes winning gunfights at useful range, with modeled time to kill when evidence is available.",
+                    "control":"Prioritizes holding lanes and zones, including survivability and ability uptime.",
+                    "mobility":"Prioritizes moving between cover and resetting fights, including handling and class ability uptime.",
+                }[goal]
+            card["tradeoff"]=reason+" Best estimated fit among evaluated complete setups, not a measured result."
+            if automatic and mode=="pvp":
+                weights=shortlist.wweights(group["focus"],group["subclass"])
+                priorities=sorted(weights,key=weights.get,reverse=True)[:3]
+                pieces=best["armor"]["pieces"]
+                known={stat:sum(p["shown"][stat] for p in pieces) for stat in priorities
+                       if all(p["shown"].get(stat) is not None for p in pieces)}
+                card["mods"]="Prioritize "+", ".join(priorities)+"."
+                if known:
+                    card["mods"]+=" Bungie shown totals: "+", ".join(f"{stat} {n}" for stat,n in known.items())+". These can include current mods; unmodded totals are not verified."
+                else:
+                    card["mods"]+=" Bungie did not supply a complete stat breakdown for these priorities."
+                benchmarks=[]
+                for gun in best["weapons"]["pieces"]:
+                    perf=gun.get("performance")
+                    if not perf or "optimal_s" not in perf:continue
+                    benchmarks.append({"label":gun["name"],"mode":"PvP","result":
+                       f"{perf['optimal_s']:.3f}s optimal / {perf['body_s']:.3f}s body-only at {perf['target_hp']} health + shields. "+perf["assumptions"]})
+                if not benchmarks:
+                    benchmarks=[{"label":"Time to kill","mode":"PvP","result":"No matched weapon frame benchmark for this setup. Estimated weapon fit uses range, handling and pairing instead."}]
+                card["weapon_performance"]=benchmarks
+            elif not automatic:
+                card["mods"]="Follow the slot-by-slot mod recommendations. Check unlocks and sockets in Destiny."
             cards=[card]
     else:
         cards = [card for i,g in enumerate(ranked["groups"]) for card in card_set(g,player,f"v44-{i}")]
@@ -347,7 +381,7 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
         path = Path(folder)/"report.html"
         report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images,preview_markers=True)
         return {"capturedAt":captured,"weapons":counts["weapon"],"armor":counts["armor"],
-                "pins":pins,"balancedFit":anchored,"builds":len(cards),"playerClass":requested_player,"subclass":requested_subclass,"resolvedClass":player,"resolvedSubclass":resolved,"mode":mode,"html":path.read_text(),"equipPreview":preview,
+                "pins":pins,"balancedFit":anchored, **({"targetFocus":goal} if automatic else {}), "builds":len(cards),"playerClass":requested_player,"subclass":requested_subclass,"resolvedClass":player,"resolvedSubclass":resolved,"mode":mode,"html":path.read_text(),"equipPreview":preview,
                 "subclasses": [name for name in SUBS if any(card["subclass"] == name for card in cards)],
                 "gearArt": {"included": len(images), "requested": len(planned)}}
 
@@ -362,9 +396,10 @@ if __name__ == "__main__":
     parser.add_argument("--weapon",default="")
     parser.add_argument("--armor",default="")
     parser.add_argument("--armor-class",default="")
+    parser.add_argument("--target-focus",default="")
     args=parser.parse_args()
     try:
-        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,armor_class=args.armor_class)
+        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,armor_class=args.armor_class,target_focus=args.target_focus)
     except PinUnavailable as exc:
         result={"pinError":exc.code}
     sys.stdout.write(json.dumps(result,separators=(",",":")))

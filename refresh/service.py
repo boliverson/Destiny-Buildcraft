@@ -1,5 +1,5 @@
 """Private v44 ranker WSGI service, behind an HTTPS reverse proxy."""
-from gear_pins import MESSAGES, from_header
+from gear_pins import MESSAGES, TARGET_FOCUSES, from_header
 
 import hmac
 import json
@@ -17,7 +17,7 @@ MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
 
 
-def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', catalog=False):
+def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False):
     env = os.environ.copy()
     env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
     with TemporaryDirectory(prefix="buildcraft-refresh-") as folder:
@@ -26,7 +26,7 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
         output = Path(folder) / "result.json"
         with output.open("wb") as stream:
             subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
-                            "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class]+(["--catalog"] if catalog else []),
+                            "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,"--target-focus="+target_focus]+(["--catalog"] if catalog else []),
                            stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                            timeout=80,check=True,cwd=HERE.parent,env=env)
         if not 0 < output.stat().st_size <= MAX_RESULT:
@@ -47,7 +47,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         catalog=route==("/v44/owned-gear","POST")
         if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
@@ -62,7 +62,7 @@ def app(secret, runner=run_rank):
             cls=environ.get("HTTP_X_BUILDCRAFT_CLASS")
             sub=environ.get("HTTP_X_BUILDCRAFT_SUBCLASS")
             mode=environ.get("HTTP_X_BUILDCRAFT_MODE")
-            automatic=(cls,sub,mode)==("auto","auto","pve")
+            automatic=(cls,sub)==("auto","auto") and mode in TARGET_FOCUSES
             if not automatic and (cls not in ("Hunter","Titan","Warlock") or sub not in ("Solar","Arc","Void","Stasis","Strand","Prismatic","all") or mode not in ("pve","pvp","both")):
                 return send("400 Bad Request",{"error":"Choose a class, subclass and mode."})
             try:
@@ -72,7 +72,11 @@ def app(secret, runner=run_rank):
             armor_class=environ.get("HTTP_X_BUILDCRAFT_ARMOR_CLASS","")
             if armor_class and (not automatic or armor_class not in ("Hunter","Titan","Warlock") or not pins["armor"]):
                 return send("400 Bad Request",{"error":"Choose valid owned armor."})
-            if automatic and not any(pins.values()):
+            target_focus=environ.get("HTTP_X_BUILDCRAFT_TARGET_FOCUS","")
+            if target_focus and (not automatic or target_focus not in TARGET_FOCUSES[mode]):
+                return send("400 Bad Request",{"error":"Choose a focus for this Target mode."})
+            if target_focus:pins["target_focus"]=target_focus
+            if automatic and not (pins.get("weapon") or pins.get("armor")):
                 return send("400 Bad Request",{"error":"Choose at least one owned gear piece."})
             if armor_class:pins["armor_class"]=armor_class
             if any(pins.values()) and (sub=="all" or mode=="both"):
