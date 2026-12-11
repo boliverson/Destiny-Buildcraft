@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Read-only Bungie and DIM inventory planner. Outputs heuristic candidates as JSON; requires only Python 3.9+."""
 import argparse, collections, itertools, json, pathlib, re, sys, zipfile
-import pvp_fit, weapon_matrix
+from copy import deepcopy
+import pvp_fit, pvp_synergy, weapon_matrix
 import build_evidence, exotic_pool, damage_review, weapon_portfolio, exotic_weapon_fit, weapon_perks
 from inventory import input_data, load_inventory
 from gear_copy import location, reader_label
@@ -221,7 +222,7 @@ def armor_shape_bonus(totals):
 MASTERWORK_PREFERENCE = .75
 
 
-def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False,prefer_shape=False):
+def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False,prefer_shape=False,reserve_exotics=()):
     if required_exotic:
         pinned=[x for x in items if x["exotic"] and exotic_pool.key(x["name"])==exotic_pool.key(required_exotic) and sub in ALLOWED.get(x["name"],SUBS)]
         if not pinned:return [],["Required Exotic armor not in the eligible inventory pool: "+required_exotic]
@@ -313,6 +314,14 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             seen_pieces={id(x[1]) for x in partial}
             partial.extend(x for x in best_shape.values() if id(x[1]) not in seen_pieces)
         else:partial=nxt[:beam]
+        if reserve_exotics:
+            # One best reachable armor path per known interaction can survive
+            # the generic beam. The complete set still competes on its score.
+            present={i["name"] for entry in partial for i in entry[1] if i["exotic"]}
+            for name in reserve_exotics:
+                if name not in present:
+                    path=next((entry for entry in nxt if any(i["name"]==name for i in entry[1])),None)
+                    if path is not None:partial.append(path)
     def score(x):
         value,build,c,_,_,preference=x
         total=sum(i["base"]["Health"] or 0 for i in build)
@@ -336,6 +345,9 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
         if not any(r["set_pattern"]==pattern for _,r in preferred):
             if alt:=next((candidate for candidate in out if candidate[1]["set_pattern"]==pattern),None):
                 preferred.append(alt)
+    for name in reserve_exotics:
+        if not any(k[0]==name for k,_ in preferred):
+            if candidate:=next((row for row in out if row[0][0]==name),None):preferred.append(candidate)
     out=preferred
     for _,row in out:
         active=[dict(p,equipped=row["recognized_sets"][p["set"]]) for p in row["set_effects"]]
@@ -347,7 +359,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             note),"pattern":row["set_pattern"]}
     return [b for k,b in out],([] if out else ["No legal five-piece combination found"])
 
-def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False,target_ttk=False,prefer_masterwork=False):
+def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False,target_ttk=False,prefer_masterwork=False,synergy_pool=None):
     if required_weapon:
         pinned=[x for x in items if exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
         if not pinned:return [],["Required weapon not in the eligible inventory pool: "+required_weapon]
@@ -514,6 +526,23 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
                 **({"exotic_fit":exotic_weapon_fit.fit(i,focus,sub,distance,phase,encounter)} if i["exotic"] and focus not in PVP else {}),
                 "performance":evidence.get(id(i)),
                 "perk_cues":[p for p in active(i) if p["selected"] or p["name"].lower().removeprefix("enhanced ") in targets or p["name"].lower() in elements]} for i in b]}
+    if synergy_pool:
+        for name, additions in synergy_pool.items():
+            palette={slot:[w for w in by[slot] if w.get("availability")=="exported"][:6] for slot in WEAPON_SLOTS}
+            options=[]
+            for index, slot in enumerate(WEAPON_SLOTS[:2]):
+                eligible=sorted((w for w in items if w["slot"]==slot and pvp_synergy.matches(name,w)),
+                                key=score_weapon,reverse=True)
+                seen=set()
+                for w in eligible:
+                    if w["name"] in seen:continue
+                    seen.add(w["name"])
+                    banks=[palette[s] if j!=index else [w] for j,s in enumerate(WEAPON_SLOTS)]
+                    legal=(row for row in itertools.product(*banks)
+                           if sum(p["exotic"] for p in row)<=1 and any(p["ammo"]=="primary" for p in row[:2]))
+                    best=max(((score_trio(row),row) for row in legal),key=lambda x:x[0],default=None)
+                    if best:additions.append(option(*best,"PvP gear interaction"))
+                    if len(seen)>=2:break
     if matrix:
         if requested:
             seed=weapon_matrix.replace_missing(seed,by,requested,score_trio,validate_matrix)
@@ -675,7 +704,7 @@ def automatic_vault_usage(report,data):
         pair("PvE Solar Well + 1K variant",seed.get("candidate"))
     return usage
 
-def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False, target_pvp=False, prefer_armor_shape=False):
+def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False, target_pvp=False, prefer_armor_shape=False, pvp_cache=None):
     aa=argparse.ArgumentParser(description=__doc__)
     aa.add_argument("paths",nargs="+",type=pathlib.Path)
     aa.add_argument("--class",dest="cls",choices=CLASSES)
@@ -805,9 +834,45 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             r["artifact_options"]=artifact_advisor.rank(
                 sub,focus,w["pieces"],a["recognized_sets"],args.artifact,conditions,r["super"]["element"],strict_context=True)
         return c
+    # The generic PvP pass does not depend on subclass. Copy the cached
+    # candidates, since per-build preparation can attach route-specific data.
+    pvp_cache = {} if pvp_cache is None else pvp_cache
+    owned_rules=tuple(name for name in pvp_synergy.RULES
+                      if any(a["name"]==name and a["exotic"] and a["availability"]=="exported" for a in armor)
+                      and any(pvp_synergy.matches(name,w) for w in weapons))
+    def general(pool, sub, focus, *, owned=False):
+        rules=owned_rules if focus in PVP and not balanced and not args.skip_subclass_ranking else ()
+        def compute():
+            additions={name:[] for name in rules}
+            wc,wm=weapon_candidates(pool,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},
+                args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,
+                target_ttk=args.target_pvp and not owned,prefer_masterwork=args.prefer_armor_shape,synergy_pool=additions)
+            return wc,wm,additions
+        if focus not in PVP:return compute()
+        key=f"{focus}:{int(owned)}"
+        if key not in pvp_cache:pvp_cache[key]=compute()
+        return deepcopy(pvp_cache[key])
+
+    def extend_choices(wc, additions, ac):
+        names={p["name"] for row in ac for p in row["pieces"] if p["exotic"]}
+        keys={tuple(p["identify"] for p in w["pieces"]):w for w in wc}
+        for name in additions:
+            if name not in names:continue
+            for w in additions[name]:
+                key=tuple(p["identify"] for p in w["pieces"])
+                if key not in keys:
+                    w={**w,"interaction_only":[name]}
+                    keys[key]=w
+                    wc.append(w)
+                elif "interaction_only" in keys[key] and name not in keys[key]["interaction_only"]:
+                    keys[key]["interaction_only"].append(name)
+        return wc
+
     for sub,focus in itertools.product(SUBS if args.subclass=="all" else (args.subclass,),domain if args.focus=="all" else (args.focus,)):
-        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp,prefer_shape=args.prefer_armor_shape) if cls else ([],list(ARMOR_SLOTS))
-        wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,target_ttk=args.target_pvp,prefer_masterwork=args.prefer_armor_shape)
+        wc,wm,additions=general(weapons,sub,focus)
+        reserves=tuple(name for name,rows in additions.items() if rows)
+        ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp,prefer_shape=args.prefer_armor_shape,reserve_exotics=reserves) if cls else ([],list(ARMOR_SLOTS))
+        wc=extend_choices(wc,additions,ac)
         if balanced:
             balanced_inputs.setdefault(sub,{})[focus] = (armor, weapons, range_for(focus))
         artifact_status="not evaluated"
@@ -827,7 +892,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         valid=eligible(focus,bool(args.require_weapon))
         all_ranked=[] if not cls or args.skip_subclass_ranking else subclass_advisor.rank(
             cls,sub,focus,ac,wc,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,
-            len(wc),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
+            len(wc),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=bool(reserves))
         verified=[envelope(r,ac,wc) for r in all_ranked]
         portfolio_groups.append({"mode":"PvP" if focus in PVP else "PvE","subclass":sub,"focus":focus,"candidates":verified})
         if auto_target:
@@ -843,9 +908,10 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             if gear_ready(performance):
                 recommendations["ready"]=performance
             else:
-                owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,prefer_shape=args.prefer_armor_shape)
-                owned_w,_=weapon_candidates(export_weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,prefer_masterwork=args.prefer_armor_shape)
-                ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
+                owned_w,_,owned_additions=general(export_weapons,sub,focus,owned=True)
+                owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,prefer_shape=args.prefer_armor_shape,reserve_exotics=tuple(name for name,rows in owned_additions.items() if rows))
+                owned_w=extend_choices(owned_w,owned_additions,owned_a)
+                ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade,pvp_interactions=any(owned_additions.values()))
                 ready=weapon_portfolio.performance([c for r in ready_routes if gear_ready(c:=envelope(r,owned_a,owned_w))])
                 if ready:recommendations["ready"]=prepare(ready,sub,focus)
         rarity_peer=None

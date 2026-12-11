@@ -1,5 +1,9 @@
 # Changelog
 
+## Explore PvP shortlist reuse and gear interactions
+- Reuse per-goal generic PvP weapon candidates for an unchanged capture. Preserve progressive results, exact copies, and separate armor and subclass evaluation.
+- Give owned Sidearms with Mechaneer's Tricksleeves and SMGs with Peacekeepers a bounded chance to earn a slot. Show the utility reason on winning builds; do not raise modeled damage or grant a blanket element bonus.
+
 ## Prefer balanced armor stats
 - Favor hosted builds with three shown armor stats over 100 where the inventory supports them. Give verified Masterworked weapons and armor a small tie-break without adding stat points or overriding other build requirements.
 ## Load Playtest images independently
