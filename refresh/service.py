@@ -1,5 +1,6 @@
 """Private v44 ranker WSGI service, behind an HTTPS reverse proxy."""
 from diagnostics import RankProgress, log_rank_failure
+from explore_memo import MAX_MEMO
 from gear_pins import MESSAGES, TARGET_FOCUSES, from_header
 
 import hashlib
@@ -18,11 +19,10 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 HERE = Path(__file__).resolve().parent
 MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
-PVP_MEMO_LIMIT = 2 * 1024 * 1024
-PVP_MEMO_SECONDS = 180
+MEMO_SECONDS = 180
 
 
-class RecentPvP:
+class RecentExplore:
     """One short-lived private memo bound to exact capture, class and mode.
 
     The parent holds bytes only in RAM. The private per-request temp dir is
@@ -41,19 +41,19 @@ class RecentPvP:
         with self.lock:
             if self.expiry:
                 self.expiry.cancel()
-            entry = (key, value, monotonic() + PVP_MEMO_SECONDS)
+            entry = (key, value, monotonic() + MEMO_SECONDS)
             self.entry = entry
             def expire():
                 with self.lock:
                     if self.entry is entry:
                         self.entry = None
                         self.expiry = None
-            self.expiry = threading.Timer(PVP_MEMO_SECONDS, expire)
+            self.expiry = threading.Timer(MEMO_SECONDS, expire)
             self.expiry.daemon = True
             self.expiry.start()
 
 
-recent_pvp = RecentPvP()
+recent_explore = RecentExplore()
 
 
 def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False, gear_links=False):
@@ -64,13 +64,13 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
         capture = Path(folder) / "inventory.json"
         output = Path(folder) / "result.json"
         diagnostic = Path(folder) / "progress"
-        memo_file = Path(folder) / "pvp-memo.json"
+        memo_file = Path(folder) / "explore-memo.json"
         memo_key = None
         try:
             capture.write_bytes(snapshot)
-            if not (catalog or weapon or armor) and player != "auto" and mode in ("pvp", "both"):
+            if not (catalog or weapon or armor) and player != "auto" and mode in ("pve", "pvp", "both"):
                 memo_key = (hashlib.sha256(snapshot).digest(), player, mode)
-                if (previous := recent_pvp.get(memo_key)) is not None:
+                if (previous := recent_explore.get(memo_key)) is not None:
                     try:
                         memo_file.write_bytes(previous)
                     except OSError:
@@ -79,7 +79,7 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
                 subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
                                 "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,
                                 "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else [])+(["--gear-links"] if gear_links else [])+
-                               (["--pvp-memo="+str(memo_file)] if memo_key else []),
+                               (["--explore-memo="+str(memo_file)] if memo_key else []),
                                stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                                timeout=80,check=True,cwd=HERE.parent,env=env)
             RankProgress(diagnostic).write("read_result")
@@ -88,8 +88,8 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
             result = json.loads(output.read_bytes())
             if memo_key:
                 try:
-                    if memo_file.stat().st_size <= PVP_MEMO_LIMIT:
-                        recent_pvp.put(memo_key, memo_file.read_bytes())
+                    if memo_file.stat().st_size <= MAX_MEMO:
+                        recent_explore.put(memo_key, memo_file.read_bytes())
                 except OSError:
                     pass
             return result
@@ -112,7 +112,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "rankFailureDiagnostics": True, "allSubclasses": True, "gearArtDiagnostics": True, "playtestGearLinks": True, "armorStatPreference": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "rankFailureDiagnostics": True, "allSubclasses": True, "gearArtDiagnostics": True, "playtestGearLinks": True, "armorStatPreference": True, "publicManifestReuse": True, "exploreInventoryReuse": True, "concurrentHealthChecks": True})
         catalog=route==("/v44/owned-gear","POST")
         if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})

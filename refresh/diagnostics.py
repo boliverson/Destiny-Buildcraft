@@ -5,7 +5,7 @@ from subprocess import CalledProcessError, TimeoutExpired
 from urllib.error import URLError
 
 PHASES = frozenset({
-    "worker_start", "read_capture", "public_manifest", "normalize_capture",
+    "worker_start", "read_capture", "public_manifest", "normalize_capture", "reuse_inventory",
     "find_pins", "rank_candidates", "build_cards", "validate_report",
     "equip_preview", "gear_art", "render_report", "serialize_result", "read_result",
 })

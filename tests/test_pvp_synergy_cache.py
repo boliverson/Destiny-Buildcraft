@@ -8,7 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"refresh"))
 from test_v43_bungie_inventory import fixture
 from rank_report import generate
-from service import RecentPvP
+from service import RecentExplore
 import inventory
 import pvp_synergy
 import shortlist
@@ -70,7 +70,7 @@ class PvPTests(TestCase):
             self.assertEqual(baseline,result)
 
     def test_memo_does_not_return_on_changed_capture_class_or_mode(self):
-        memo=RecentPvP()
+        memo=RecentExplore()
         memo.put((b"capture","Hunter","pvp"),b"memo")
         self.addCleanup(memo.expiry.cancel)
         self.assertEqual(memo.get((b"capture","Hunter","pvp")),b"memo")
