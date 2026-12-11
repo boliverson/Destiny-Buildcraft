@@ -3,7 +3,7 @@ from dim_handoff import instance, intended_gear, numeric
 
 
 def preview_recipes(cards, by, id_counts, manifest):
-    recipes, definitions = [], {}
+    recipes, definitions, weapon_settings = [], {}, []
     for card in cards:
         picks = []
         intended = intended_gear(card, by)
@@ -34,4 +34,14 @@ def preview_recipes(cards, by, id_counts, manifest):
                     "nonTransferable": raw.get("nonTransferrable"),
                 }
         recipes.append(picks if len(picks) == 8 else None)
-    return {"recipes": recipes, "definitions": definitions}
+        switches = []
+        if len(picks) == 8:
+            for weapon in card.get("native_weapon_changes", ()):
+                exact = next((p for p in picks if p["slot"] == weapon["slot"]), None)
+                if exact and definitions.get(str(exact["hash"]), {}).get("name") == weapon["name"]:
+                    for change in weapon["picks"]:
+                        switches.append({"slot": exact["slot"], "index": change["index"], "old": change["old"],
+                                         "hash": change["hash"], "name": change["recommended"]})
+        weapon_settings.append(switches)
+    return {"recipes": recipes, "definitions": definitions,
+            **({"weaponSettings": weapon_settings} if any(weapon_settings) else {})}

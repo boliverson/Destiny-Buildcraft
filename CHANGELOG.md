@@ -1,5 +1,10 @@
 # Changelog
 
+## Native perk selection in Playtest builds
+
+- Rank freshly observed weapon choices on the exact owned copy, including Tier 5, for both Explore and Target. Preserve the current choice on ties unless an equivalent enhanced perk is already available.
+- Render named changes in the build and pass validated slot metadata to the private Playtest equip planner. Stale, ambiguous, paid, protected, or missing options do not trigger changes; no recipe IDs are exposed in formatted HTML.
+
 ## Prefer complementary PvE weapon roles
 - Apply a soft preference for complementary range and ammo in the Kinetic and Energy slots. Same-type weapons are still legal and the report explains the tradeoff. A Primary sidearm and a Special rocket sidearm get credit for different jobs.
 - Give confirmed Twofold Crown ammo healing a small situational preference for carried Special ammo in survival and Orb builds, not a guaranteed brick or heal.

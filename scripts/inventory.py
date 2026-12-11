@@ -248,6 +248,9 @@ def normalize_bungie(snapshot, items, *, local_manifest=False, now=None):
             if not socket_map or (is_weapon and iid not in reusable):
                 warnings["missing selected or alternate socket evidence"] += 1
             if is_weapon and not stale and not local_manifest:
+                if choices := weapon_perks.native_columns(definition, socket_map, items):
+                    # Kept in private normalized rows, including the exact-capture memo.
+                    row["Native Weapon Sockets"] = choices
                 # The legacy override consumer uses columns 1–4. Check each
                 # selected hash against its own indexed column before exposing
                 # any swaps. This also rejects unsupported socket layouts.

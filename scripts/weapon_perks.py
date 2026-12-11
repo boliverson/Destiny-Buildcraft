@@ -152,3 +152,98 @@ def read_profile_sockets(path):
             p["plugItemHash"] for p in options.get(str(j),[]) if type(p.get("plugItemHash")) is int
             and p.get("canInsert") is True and p.get("enabled") is not False}) for j in range(1,5)})
     return result
+
+# Native field paths: use only live enabled choices in the four normal weapon
+# columns. Skip origin traits, catalysts, upgrades, cosmetics and paid plugs.
+_NATIVE_CATEGORIES = {
+    1: frozenset("barrels scopes tubes blades bowstrings hafts grips rails".split()),
+    2: frozenset("magazines magazines_gl batteries guards arrows stocks".split()),
+    3: frozenset(("frames",)),
+    4: frozenset(("frames",)),
+}
+_NATIVE_LABELS = {1: "Barrel / sight", 2: "Magazine / component", 3: "Trait 1", 4: "Trait 2"}
+
+
+def native_columns(weapon_definition, observed_sockets, definitions):
+    """Compact JSON-safe evidence from one fresh, exact Bungie weapon."""
+    entries = (weapon_definition.get("sockets") or {}).get("socketEntries") or []
+    result = {}
+    for position, categories in _NATIVE_CATEGORIES.items():
+        if position >= len(entries) or position not in observed_sockets:
+            continue
+        entry = entries[position]
+        if not (entry.get("randomizedPlugSetHash") or entry.get("reusablePlugSetHash") or entry.get("reusablePlugItems")):
+            continue
+        selected, available = observed_sockets[position]
+        def option(h):
+            obj = definitions.get(str(h), {})
+            plug = obj.get("plug") or {}
+            category = plug.get("plugCategoryIdentifier")
+            name = (obj.get("displayProperties") or {}).get("name")
+            label = obj.get("itemTypeDisplayName") or ""
+            if (obj.get("itemType") != 19 or category not in categories or
+                    not isinstance(name, str) or not name.strip() or len(name) > 100 or
+                    plug.get("insertionMaterialRequirementHash") != 0 or plug.get("onActionRecreateSelf") is not False or
+                    (category == "frames" and label not in ("Trait", "Enhanced Trait"))):
+                return None
+            return [h, name.strip(), label.startswith("Enhanced "), category]
+        keep = option(selected)
+        if keep is None or len(available) > 32:
+            continue
+        options = [o for h in sorted(available-{selected}) if (o:=option(h)) and o[3]==keep[3]]
+        if options:
+            result[str(position)] = [keep[:3], *[o[:3] for o in options]]
+    return result
+
+
+def native_recommend(options, targets, elements, focus="", distance="", context=()):
+    """Rank the combinations actually on this copy with the existing goal weights."""
+    picks = []
+    for slot in sorted(options, key=int):
+        n = int(slot)
+        current, *rest = options[slot]
+        if not rest:
+            continue
+        def merit(opt, n=n, current=current):
+            h, label, enhanced = opt
+            name = normalize(label)
+            if n < 3:
+                value = (1.2 if distance=="ranged" and focus in ("dps","duels","control") and name in RANGE
+                         else 1.2 if focus=="mobility" and name in HANDLING else 0)
+            else:
+                value=_native_points(name,targets,elements,distance,context)
+            # On an equal goal fit keep the installed choice, unless the same
+            # perk is already available in a verified enhanced version.
+            improves_same = enhanced and not current[2] and name==normalize(current[1])
+            return (value, improves_same, h==current[0], enhanced)
+        choices = sorted((current,*rest),key=merit,reverse=True)
+        picks.append((n,current,choices))
+    # Most weapons cannot equip the same trait in both columns. Prefer a
+    # different legal combination whenever there is a shared name.
+    trait_positions = [i for i,(n,*_) in enumerate(picks) if n>=3]
+    chosen = [choice[0] for _,_,choice in picks]
+    if len(trait_positions)==2:
+        a,b=trait_positions
+        if normalize(chosen[a][1])==normalize(chosen[b][1]):
+            _,old_a,choices_a=picks[a];_,old_b,choices_b=picks[b]
+            def quality(pair):
+                values=[]
+                for i,opt in zip((a,b),pair):
+                    values.append(_native_points(opt[1],targets,elements,distance,context))
+                high,low=sorted(values,reverse=True)
+                return (high+low*.4,sum(x[0]==y[0] for x,y in zip(pair,(old_a,old_b))))
+            pairs=[(left,right) for left in choices_a for right in choices_b if normalize(left[1])!=normalize(right[1])]
+            if pairs:
+                chosen[a],chosen[b]=max(pairs,key=quality)
+    return [{"index":n,"socket":_NATIVE_LABELS[n],"old":current[0],"hash":opt[0],
+             "current":current[1],"recommended":opt[1],"enhanced":opt[2]}
+            for (n,current,_),opt in zip(picks,chosen)]
+
+
+def _native_points(name, targets, elements, distance, context):
+    name=normalize(name)
+    value=targets.get(name,0)+(4 if name in elements else 0)
+    if "no_adds" in context and name in ADDS and not (name=="recombination" and "prepped" in context):value*=.2
+    if "solo" in context and name in TEAM:value=0
+    if distance=="ranged" and name=="surrounded":value*=.2
+    return value

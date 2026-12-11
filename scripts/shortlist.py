@@ -179,7 +179,7 @@ def item(r,kind,slot):
     if kind=="armor":
         di.update(set_candidate=set_name(r),base={s:number(r.get(s+" (Base)")) for s in STATS},shown={s:number(r.get(s)) for s in STATS},energy=number(r.get("Energy Capacity")),archetype=r.get("Archetype") or None,slot_cues=[{"name":p,"selected":a} for p,a in pe],perk_cues=[p for p,a in pe if a and (p.lower().startswith("spirit of ") or p.lower() in ARMOR_EFFECTS or (r["Rarity"]=="Exotic" and pe and p==pe[0][0]))])
     else:
-        di.update(definition_hash=r.get("Hash"),rpm=number(r.get("ROF")),mag=number(r.get("Mag")),ammo=(r.get("Ammo") or "").lower(),element=r.get("Element"),perks=[{"name":p,"selected":a} for p,a in pe],duel_stats={k:number(r.get(k)) for k in ("Range","Stability","Handling","AA")},archetype=r.get("Archetype") or None)
+        di.update(definition_hash=r.get("Hash"), native_weapon_sockets=r.get("Native Weapon Sockets") or {},rpm=number(r.get("ROF")),mag=number(r.get("Mag")),ammo=(r.get("Ammo") or "").lower(),element=r.get("Element"),perks=[{"name":p,"selected":a} for p,a in pe],duel_stats={k:number(r.get(k)) for k in ("Range","Stability","Handling","AA")},archetype=r.get("Archetype") or None)
     return exotic_weapon_fit.annotate(di,r.get("Hash")) if kind=="weapon" and di["exotic"] else di
 
 def wweights(focus,sub):
@@ -380,10 +380,22 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         return 7*b["dps"]/ceiling if ceiling else 0
     targets=({k:v for k,v in PVP_PERKS.items() if k not in ("kill clip","desperado")} if focus in PVP else PERKS[focus])
     elements=() if focus in PVP else ELEMENT_PERKS[sub]
-    profiles={}; plans={}
+    profiles={}; plans={}; native={}
     for w in items:
         h=w.get("definition_hash")
-        if not h or w.get("exotic"):continue
+        if not h:continue
+        if verified:=w.get("native_weapon_sockets"):
+            choices=weapon_perks.native_recommend(verified,targets,elements,focus,distance,encounter)
+            changes=[p for p in choices if p["old"]!=p["hash"]]
+            if changes:
+                native[id(w)]=changes
+            replaced={p["current"].casefold() for p in changes}
+            profiles[id(w)]=[p for p in w["perks"] if p["selected"] and p["name"].casefold() not in replaced]+[
+                {"name":p["recommended"],"selected":True} for p in changes]
+            continue
+        if w.get("exotic"):
+            profiles[id(w)]=[p for p in w["perks"] if p["selected"]]
+            continue
         exported=[(p["name"],p["selected"]) for p in w["perks"]]
         tags=tuple(encounter)+(distance,)
         plan=weapon_perks.recommend(h,exported,w["type"],targets,elements,focus,distance,tags,
@@ -394,7 +406,8 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         else:profiles[id(w)]=[p for p in w["perks"] if p["selected"]]
     def active(w):return profiles.get(id(w),w["perks"])
     def packed(w):
-        keep={k:v for k,v in w.items() if k!="perks"}
+        keep={k:v for k,v in w.items() if k not in ("perks","native_weapon_sockets")}
+        if id(w) in native:keep["native_weapon_changes"]=native[id(w)]
         plan=plans.get(id(w))
         if plan:keep["recommended_perks"]=[{"socket":r["socket"],"current":r["current"],"recommended":r["recommended"]} for r in plan]
         return keep
@@ -788,7 +801,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         aa.error("An --unlocked-fragment value is not valid for the selected class/subclass catalog.")
     armor=[item(r,"armor",armor_slot(r)) for r in data.get("armor",[]) if r.get("Equippable")==cls and armor_slot(r)]
     weapons=[item(r,"weapon",r["Category"]) for r in data.get("weapon",[]) if r.get("Category") in WEAPON_SLOTS and (r.get("Ammo") or "").lower() in ("primary","special","heavy") and (r.get("Type") or "").casefold() not in {t.casefold() for t in args.avoid_type}]
-    perk_snapshots=None  # Browser reports use currently selected perks.
+    perk_snapshots=None  # Native socket evidence travels with the exact inventory row.
     armor,weapons,exotic_policy=exotic_pool.merge(armor,weapons,cls,args.exclude_exotic,not args.owned_exotics_only,args.avoid_type)
     for w in weapons:
         if w["exotic"] and "exotic_effects" not in w:exotic_weapon_fit.annotate(w)
@@ -801,7 +814,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         armor=[a for a in armor if a in matches or (a["slot"]!=slot and not (pinned_exotic and a["exotic"]))]
     export_armor=exotic_pool.confirmed_only(armor)
     export_weapons=exotic_pool.confirmed_only(weapons)
-    report={"inventory_counts":{k:len(data.get(k,[])) for k in ("armor","weapon","ghost")},"rankable_counts":{"armor_for_class":len(armor),"weapons":len(weapons)},"armor_by_class":dict(counts),"class":cls,"mode":args.mode,"ammo_availability_assumption":args.ammo,"distance":args.distance,"armor_perk_coverage":{"source":SET_SOURCE,"catalog_set_count":len(SET_RULES),"catalog_perk_count":sum(len(a) for a in SET_RULES.values()),"recognized_family_counts":dict(collections.Counter(i["set_candidate"] for i in armor if i["set_candidate"])),"unresolved_legendary_pieces":sum(not i["exotic"] and not i["set_candidate"] for i in armor),"owned_set_review":{k:SET_RULES[k] for k in sorted({i["set_candidate"] for i in armor if i["set_candidate"]})}},"equipped_armor":[i for i in armor if i["equipped"]],"equipped_weapon_candidates_all_classes":[{k:v for k,v in i.items() if k!="perks"} for i in weapons if i["equipped"]],"warnings":["Mode-specific heuristic ranks with scoped benchmark estimates; no claim of measured damage for the actual loadout.","Set candidates and selectable perk combinations need confirmation. DIM cannot prove subclass or mod unlocks.","Power is a soft preference only when --min-power is provided."],"groups":[]}
+    report={"inventory_counts":{k:len(data.get(k,[])) for k in ("armor","weapon","ghost")},"rankable_counts":{"armor_for_class":len(armor),"weapons":len(weapons)},"armor_by_class":dict(counts),"class":cls,"mode":args.mode,"ammo_availability_assumption":args.ammo,"distance":args.distance,"armor_perk_coverage":{"source":SET_SOURCE,"catalog_set_count":len(SET_RULES),"catalog_perk_count":sum(len(a) for a in SET_RULES.values()),"recognized_family_counts":dict(collections.Counter(i["set_candidate"] for i in armor if i["set_candidate"])),"unresolved_legendary_pieces":sum(not i["exotic"] and not i["set_candidate"] for i in armor),"owned_set_review":{k:SET_RULES[k] for k in sorted({i["set_candidate"] for i in armor if i["set_candidate"]})}},"equipped_armor":[i for i in armor if i["equipped"]],"equipped_weapon_candidates_all_classes":[{k:v for k,v in i.items() if k not in ("perks","native_weapon_sockets")} for i in weapons if i["equipped"]],"warnings":["Mode-specific heuristic ranks with scoped benchmark estimates; no claim of measured damage for the actual loadout.","Set candidates and selectable perk combinations need confirmation. DIM cannot prove subclass or mod unlocks.","Power is a soft preference only when --min-power is provided."],"groups":[]}
     if inventory.provenance:
         report["inventory_source"]=inventory.provenance
         report["warnings"][1]="Set candidates and subclass or mod unlocks need confirmation."
