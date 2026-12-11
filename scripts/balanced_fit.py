@@ -18,7 +18,7 @@ def choose(scores):
         return .65*sum(diffs)/len(diffs)+.35*min(diffs),min(diffs)
     return max(range(len(scores)),key=key)
 
-def best_all_rounder(cls,sub,groups,inputs,args):
+def scored_candidates(cls,sub,groups,inputs,args):
     # Imported here because this is a ranking strategy, not another inventory reader.
     import shortlist as sl
     pool={}
@@ -32,7 +32,7 @@ def best_all_rounder(cls,sub,groups,inputs,args):
                    tuple(p["name"] for p in r["fragments"]))
             pool.setdefault((a,w,route),(n,c))
     if not pool:
-        return None
+        return []
     goals=tuple(inputs)
     weapon_scores={}
     for f,(a,w,distance) in inputs.items():
@@ -73,4 +73,15 @@ def best_all_rounder(cls,sub,groups,inputs,args):
         if len(values)==len(goals):
             vectors.append(values)
             alternatives.append((n,c))
-    return alternatives[choose(vectors)] if alternatives else None
+    return list(zip(alternatives,vectors))
+
+
+def best_all_rounder(cls,groups,inputs,args):
+    # Compare absolute estimates for the same goals across compatible subclasses,
+    # not each subclass's scores relative to itself.
+    scored=[]
+    for sub,focus_inputs in inputs.items():
+        members=[(i,g) for i,g in enumerate(groups) if g["subclass"]==sub]
+        for (n,c),vector in scored_candidates(cls,sub,[g for _,g in members],focus_inputs,args):
+            scored.append(((members[n][0],c),vector))
+    return scored[choose([scores for _,scores in scored])][0] if scored else None

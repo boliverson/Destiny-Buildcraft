@@ -736,6 +736,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
     }
     portfolio_groups=[]
     balanced_inputs={}
+    auto_target=balanced and args.subclass=="all"
     def eligible(focus, pinned_weapon=False):
         def check(armor,weapons,route):
             names={p["name"] for p in armor["pieces"]}; guns=weapons["pieces"]
@@ -762,11 +763,11 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter) if cls else ([],list(ARMOR_SLOTS))
         wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots)
         if balanced:
-            balanced_inputs[focus] = (armor, weapons, range_for(focus))
+            balanced_inputs.setdefault(sub,{})[focus] = (armor, weapons, range_for(focus))
         artifact_status="not evaluated"
         if focus in PVP:
             artifact_status="disabled" if args.playlist in ("trials","competitive") else "not scored; verify playlist rules and PvP effect separately"
-        elif wc:
+        elif wc and not auto_target:
             artifact_status="conditional PvE recommendations; verify chosen perks in game"
             ctx=set(args.encounter)
             if not ctx.intersection({"solo","fireteam"}):
@@ -782,8 +783,11 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             cls,sub,focus,ac,wc,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,
             len(wc),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
         verified=[envelope(r,ac,wc) for r in all_ranked]
+        portfolio_groups.append({"mode":"PvP" if focus in PVP else "PvE","subclass":sub,"focus":focus,"candidates":verified})
+        if auto_target:
+            report["groups"].append({"subclass":sub,"focus":focus,"mode":"PvE"})
+            continue  # no alternate cards, benchmark display, or mod plans for losing routes
         ranked=[prepare(c,sub,focus)["route"] for c in verified[:args.top]]
-        portfolio_groups.append({"mode":"PvP" if focus in PVP else "PvE","focus":focus,"candidates":verified})
         performance=weapon_portfolio.performance(verified)
         recommendations={"performance":performance} if performance else {}
         ready=None
@@ -841,11 +845,12 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
             "scope":"Armor fit estimates for layouts found in legal candidate search, not DPS or proof of playlist activation."}
     if balanced:
         from balanced_fit import best_all_rounder
-        winner=best_all_rounder(cls,args.subclass,portfolio_groups,balanced_inputs,args)
+        winner=best_all_rounder(cls,portfolio_groups,balanced_inputs,args)
         if winner:
             i,c=winner
             group=report["groups"][i]
             report["all_rounder"]=(group,prepare(c,group["subclass"],group["focus"]))
+    if auto_target:return report
     if args.weapon_variety=="balanced" and not args.require_weapon and not args.require_exotic and not required_armor:
         for i,c in weapon_portfolio.alternatives(portfolio_groups).items():
             g=report["groups"][i]
