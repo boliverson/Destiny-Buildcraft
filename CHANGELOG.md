@@ -1,5 +1,8 @@
 # Changelog
 
+## Load Playtest images independently
+- Let Playtest request validated public icon paths instead of embedded thumbnails, so ranking finishes without waiting for image requests. Standalone reports retain embedded art.
+
 ## Restore hosted ranking
 - Repair the report renderer so hosted ranking jobs can start again. Add redacted failure-stage diagnostics without changing recommendation logic or exposing private build inputs.
 ## Explain Target subclass choices

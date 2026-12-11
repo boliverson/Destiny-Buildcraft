@@ -19,7 +19,7 @@ MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
 
 
-def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False):
+def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False, gear_links=False):
     env = os.environ.copy()
     env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
     started = monotonic()
@@ -32,7 +32,7 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_cla
             with output.open("wb") as stream:
                 subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
                                 "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,
-                                "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else []),
+                                "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else [])+(["--gear-links"] if gear_links else []),
                                stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                                timeout=80,check=True,cwd=HERE.parent,env=env)
             RankProgress(diagnostic).write("read_result")
@@ -58,7 +58,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "rankFailureDiagnostics": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "rankFailureDiagnostics": True, "allSubclasses": True, "gearArtDiagnostics": True, "playtestGearLinks": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         catalog=route==("/v44/owned-gear","POST")
         if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
@@ -92,6 +92,7 @@ def app(secret, runner=run_rank):
             if armor_class:pins["armor_class"]=armor_class
             if any(pins.values()) and (sub=="all" or mode=="both"):
                 return send("400 Bad Request",{"error":"Choose one subclass and either PvE or PvP."})
+            if environ.get("HTTP_X_BUILDCRAFT_GEAR_ART")=="links":pins["gear_links"]=True
         length=environ.get("CONTENT_LENGTH","")
         n=int(length) if length.isascii() and length.isdigit() and len(length)<10 else -1
         if n<1 or n>MAX_INPUT:
