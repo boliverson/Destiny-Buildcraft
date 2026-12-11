@@ -12,6 +12,7 @@ Buildcraft v43 direct inventory is on `main` after PR #1 and the hosted follow-u
 | Report formats | Mobile web app and downloadable HTML. |
 | Pre-beta weapon ranking | Bounded Exotic weapon search and a rarity comparison in the fresh report; PvP Exotic-only effects remain unmodeled. Synthetic tests verify both modes. Private and live gameplay validation still required. |
 | Build Around Gear | One inventory-confirmed setup per chosen class, subclass and PvE/PvP mode. Keep one named weapon, one named armor piece, or both; no substitutes or variants. Balances the three existing objectives within the selected mode. The Playtest is the only target for new hosted features. |
+| Complementary PvE weapon roles | Prefers complementary range and ammo without banning same-type weapons. Explains same-type results and gives reviewed ammo pickup healing limited, conditional weight. |
 | Elemental weapon fit | PvE build rankings favor an owned matching Primary or Special for repeatable subclass triggers. Other slots can serve a distinct role; PvP keeps its range and pairing model. Cards show damage types and explain off-element Exotic choices. |
 | Explore PvP weapon ranking | Reuses generic per-goal work for identical inventory captures; each subclass still evaluates armor and full loadouts. Two documented Exotic armor interactions can add owned weapon candidates. Effects are heuristic utility, not damage/TTK claims. |
 | Weapon picker | Checked combinations in all three weapon slots; owned substitutions where possible; manual setup in Destiny. |

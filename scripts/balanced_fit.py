@@ -1,4 +1,5 @@
 """Re-score the same legal setup across all objectives for one game mode."""
+import pve_pairing
 import functools
 import build_evidence
 import exotic_pool
@@ -99,7 +100,8 @@ def scored_candidates(cls,sub,groups,inputs,args):
                                       tuple(args.unlocked_fragment),args.require_super,names,args.require_grenade,fixed)
             if not r:
                 break
-            values.append(.62*a+score_trio(weapons)+.78*r["subclass_score"])
+            values.append(.62*a+score_trio(weapons)+.78*r["subclass_score"]
+                          +pve_pairing.pickup_fit(c["armor"],weapons,f,enc,args.ammo))
         if len(values)==len(goals):
             vectors.append(values)
             alternatives.append((n,c))

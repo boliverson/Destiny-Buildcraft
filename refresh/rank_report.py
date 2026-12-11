@@ -21,7 +21,7 @@ from inventory import Inventory, load_inventory
 import explore_memo
 from manifest_subset import shared_public_subset
 from manifest_cache import public_manifest
-import pvp_fit
+import pve_pairing, pvp_fit
 import render_report as report
 import shortlist
 import vault_build_guard
@@ -131,6 +131,10 @@ def recipe(group, candidate, player, variant=None, role="performance"):
                                   or "Use the listed Aspects for the stated goal."),
                            "swap_note":"Recheck triggers if you change a Fragment.",
                            "availability":"Check subclass, ability and Fragment unlocks in Destiny."})
+    if mode == "PvE":
+        pairing = pve_pairing.explanation(armor,guns,focus,route.get("context", ()))
+        if pairing:
+            b["element_fit_note"] += " " + pairing
     if priority:=armor.get("armor_preference"):
         notes=[]
         if priority["has_stats"]:
