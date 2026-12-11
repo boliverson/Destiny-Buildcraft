@@ -1,5 +1,8 @@
 # Changelog
 
+## Target game modes and focus
+- Automatic Target supports PvE all-round, survivability, boss damage and Orb generation, and PvP all-round, duels, zone control and mobility. PvP applies a bounded modeled-TTK preference and uses verified base or lower-weight Bungie shown armor stats. It still produces exactly one owned, pinned build and does not change Explore.
+
 ## Automatic Target
 - Select a compatible class from the armor pick or most recently played character. Compare compatible subclasses for one estimated PvE all-rounder. The catalog exposes weapon type for searches like Arc Sidearm.
 

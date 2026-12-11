@@ -9,6 +9,8 @@ from test_v44_refresh import fixture, WEAPON_ID
 from rank_report import generate, owned_gear_catalog
 from gear_pins import PinUnavailable
 import balanced_fit
+import io
+from service import app
 
 
 class AutomaticTarget(unittest.TestCase):
@@ -24,7 +26,7 @@ class AutomaticTarget(unittest.TestCase):
         capture["preferredClass"]="Warlock"
         for i,raw in enumerate(hunter["equipment"]):
             name=str(raw["itemHash"])
-            other=str(int(name)+100)
+            other=str(int(name)+1000)
             items[other]=copy.deepcopy(items[name]);items[other]["classType"]=2
             items[other]["displayProperties"]["name"]=f"Test Warlock Piece {i}"
             new_id=str(1999999999000000000+i)
@@ -66,3 +68,59 @@ class AutomaticTarget(unittest.TestCase):
         item=next(g for g in owned_gear_catalog(self.path,self.defs)["items"] if g["name"]=="Fixture 301")
         self.assertEqual(item["types"],["Sidearm"])
         self.assertEqual(item["elements"],["Arc"])
+
+
+    def test_modes_and_focused_goals_return_one_owned_build(self):
+        for mode,goal,badge in (("pve","survival","Survivability"),("pve","dps","Boss damage"),
+                                 ("pve","orbs","Orb generation"),("pvp","all","All-rounder"),
+                                 ("pvp","duels","Duels"),("pvp","control","Zone control"),("pvp","mobility","Mobility")):
+            with self.subTest(mode=mode,goal=goal):
+                r=generate(self.path,"auto","auto",mode,target_focus=goal,weapon="Fixture 301",
+                           fixture_items=self.defs,include_art=False)
+                self.assertEqual((r["mode"],r["targetFocus"],r["builds"]),(mode,goal,1))
+                self.assertIn(badge,r["html"])
+                self.assertEqual(len(r["equipPreview"]["recipes"][0]),8)
+                self.assertIn(WEAPON_ID,[p["id"] for p in r["equipPreview"]["recipes"][0]])
+                self.assertNotIn(WEAPON_ID,r["html"])
+                if mode=="pvp":
+                    self.assertIn("Bungie shown totals",r["html"])
+                    self.assertIn("unmodded totals are not verified",r["html"])
+                    self.assertIn("No matched weapon frame benchmark",r["html"])
+        with self.assertRaises(ValueError):
+            self.go(weapon="Fixture 301",target_focus="duels")
+
+    def test_matched_frame_gets_labeled_pvp_estimate_without_inventing_a_roll(self):
+        capture=json.loads(self.path.read_text())
+        items=json.loads(self.defs.read_text())
+        items["301"]["itemTypeDisplayName"]="Auto Rifle"
+        items["500"]["displayProperties"]["name"]="Adaptive Frame"
+        capture["components"]["stats"][WEAPON_ID]["stats"]["4284893193"]["value"]=600
+        self.path.write_text(json.dumps(capture));self.defs.write_text(json.dumps(items))
+        r=generate(self.path,"auto","auto","pvp",target_focus="duels",weapon="Fixture 301",
+                   fixture_items=self.defs,include_art=False)
+        self.assertIn("0.800s optimal",r["html"])
+        self.assertIn("230 health + shields",r["html"])
+        self.assertIn("Frame model, not the equipped roll.",r["html"])
+
+    def test_focus_wire_validation(self):
+        seen=[]
+        def runner(*args,**kw):
+            seen.append((args,kw))
+            return {"builds":1}
+        service=app("a"*32,runner)
+        def call(mode,goal,weapon="Fixture 301",class_="auto"):
+            statuses=[]
+            env={"PATH_INFO":"/v44/rank","REQUEST_METHOD":"POST","CONTENT_LENGTH":"2","CONTENT_TYPE":"application/json",
+                 "wsgi.input":io.BytesIO(b"{}"),"HTTP_AUTHORIZATION":"Bearer "+"a"*32,
+                 "HTTP_X_BUILDCRAFT_CLASS":class_, "HTTP_X_BUILDCRAFT_SUBCLASS":"auto" if class_=="auto" else "Void",
+                 "HTTP_X_BUILDCRAFT_MODE":mode,"HTTP_X_BUILDCRAFT_PIN_WEAPON":weapon.replace(" ","%20"),
+                 "HTTP_X_BUILDCRAFT_TARGET_FOCUS":goal}
+            b"".join(service(env,lambda status,_:statuses.append(status)))
+            return statuses[0]
+        self.assertEqual(call("pve","duels"),"400 Bad Request")
+        self.assertEqual(call("pvp","duels",weapon=""),"400 Bad Request")
+        self.assertEqual(call("pvp","duels",class_="Warlock"),"400 Bad Request")
+        self.assertFalse(seen)
+        self.assertEqual(call("pvp","duels"),"200 OK")
+        self.assertEqual(seen[0][0][1:],("auto","auto","pvp"))
+        self.assertEqual(seen[0][1]["target_focus"],"duels")
