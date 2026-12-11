@@ -1,5 +1,7 @@
 # Changelog
 
+## Restore hosted ranking
+- Repair the report renderer so hosted ranking jobs can start again. Add redacted failure-stage diagnostics without changing recommendation logic or exposing private build inputs.
 ## Explain Target subclass choices
 - Explain off-element pinned weapons near the build title. Compare against the best matching subclass in the same evaluated pool, call out the strongest estimated advantage when one is supported, and explain that the weapon keeps its own damage type. No ranking or gear-action changes.
 

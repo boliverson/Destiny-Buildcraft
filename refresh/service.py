@@ -1,4 +1,5 @@
 """Private v44 ranker WSGI service, behind an HTTPS reverse proxy."""
+from diagnostics import RankProgress, log_rank_failure
 from gear_pins import MESSAGES, TARGET_FOCUSES, from_header
 
 import hmac
@@ -10,6 +11,7 @@ import sys
 from socketserver import ThreadingMixIn
 from tempfile import TemporaryDirectory, gettempdir
 import threading
+from time import monotonic
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 HERE = Path(__file__).resolve().parent
@@ -20,18 +22,27 @@ MAX_RESULT = 6 * 1024 * 1024
 def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', catalog=False):
     env = os.environ.copy()
     env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
+    started = monotonic()
     with TemporaryDirectory(prefix="buildcraft-refresh-") as folder:
         capture = Path(folder) / "inventory.json"
-        capture.write_bytes(snapshot)
         output = Path(folder) / "result.json"
-        with output.open("wb") as stream:
-            subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
-                            "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,"--target-focus="+target_focus]+(["--catalog"] if catalog else []),
-                           stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
-                           timeout=80,check=True,cwd=HERE.parent,env=env)
-        if not 0 < output.stat().st_size <= MAX_RESULT:
-            raise ValueError("Invalid report size.")
-        return json.loads(output.read_bytes())
+        diagnostic = Path(folder) / "progress"
+        try:
+            capture.write_bytes(snapshot)
+            with output.open("wb") as stream:
+                subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
+                                "--weapon="+weapon,"--armor="+armor,"--armor-class="+armor_class,
+                                "--target-focus="+target_focus,"--progress-file="+str(diagnostic)]+(["--catalog"] if catalog else []),
+                               stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
+                               timeout=80,check=True,cwd=HERE.parent,env=env)
+            RankProgress(diagnostic).write("read_result")
+            if not 0 < output.stat().st_size <= MAX_RESULT:
+                raise ValueError("Invalid report size.")
+            return json.loads(output.read_bytes())
+        except (subprocess.SubprocessError, OSError, ValueError, TypeError) as error:
+            log_rank_failure(diagnostic,error,route="catalog" if catalog else "rank",
+                             elapsed_ms=int(1000*(monotonic()-started)))
+            raise
 
 
 def app(secret, runner=run_rank):
@@ -47,7 +58,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "rankFailureDiagnostics": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         catalog=route==("/v44/owned-gear","POST")
         if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})

@@ -1,5 +1,6 @@
 """Turn a fresh Bungie capture into manual build cards without another ranking engine."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_choices
+from diagnostics import RankProgress
 from gear_pins import PinUnavailable, TARGET_FOCUSES, validate
 import dim_handoff
 import public_art
@@ -241,14 +243,23 @@ def card_set(group, player, family):
     return cards
 
 
-def load_capture(capture, fixture_items=None):
+def load_capture(capture, fixture_items=None, *, progress=None):
+    progress = progress or RankProgress()
+    progress.write("read_capture")
     definitions={}
     def read_definitions(source, snapshot):
         picked=shared_public_subset(source,snapshot,Path(cache_dir) if cache_dir else None)
         definitions.update(picked)
         return picked
     cache_dir = os.environ.get("BUILDCRAFT_PUBLIC_MANIFEST_CACHE")
-    source = (lambda url: public_manifest(url, Path(cache_dir))) if cache_dir else None
+    @contextmanager
+    def tracked_source(url):
+        progress.write("public_manifest")
+        with public_manifest(url, Path(cache_dir)) as src:
+            yield src
+        progress.write("normalize_capture")
+
+    source = tracked_source if cache_dir else None
     inv = load_inventory([capture], fixture_items, public_items_reader=read_definitions, public_items_source=source)
     if fixture_items is not None:
         definitions=json.loads(fixture_items.read_text())
@@ -257,8 +268,10 @@ def load_capture(capture, fixture_items=None):
     return inv,definitions
 
 
-def owned_gear_catalog(capture, fixture_items=None):
-    inv,definitions=load_capture(capture,fixture_items)
+def owned_gear_catalog(capture, fixture_items=None, *, progress=None):
+    inv,definitions=load_capture(capture,fixture_items,progress=progress)
+    if progress:
+        progress.write("build_cards")
     grouped={}
     for kind,slots in (("weapon",WEAPON_SLOTS),("armor",ARMOR_SLOTS)):
         for row in inv.rows.get(kind,[]):
@@ -284,7 +297,8 @@ def owned_gear_catalog(capture, fixture_items=None):
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None):
+    progress = progress or RankProgress()
     started=monotonic()
     automatic=(player,subclass)==("auto","auto") and mode in TARGET_FOCUSES
     if not automatic and (player not in CLASSES or subclass not in (*SUBS, "all") or mode not in MODES):
@@ -293,7 +307,8 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
         raise ValueError("Choose a focus for this Target mode.")
     goal=target_focus or "all"
     requested_player,requested_subclass=player,subclass
-    inv,definitions = load_capture(capture, fixture_items)
+    inv,definitions = load_capture(capture, fixture_items, progress=progress)
+    progress.write("find_pins")
     pins = {"weapon": validate(weapon), "armor": validate(armor)}
     anchored=any(pins.values())
     if anchored and (subclass=="all" or mode=="both"):
@@ -333,7 +348,9 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
              "--owned-exotics-only","--require-weapon="+keys["weapon"]]
     options += ["--weapon-variety","best-fit"] if anchored else ["--weapon-matrix"]
     if automatic: options += ["--beam","72","--focus",goal]
+    progress.write("rank_candidates")
     ranked = shortlist.rank(options,inventory_override=inv,required_armor=keys["armor"],balanced=anchored,target_pvp=automatic and mode=="pvp")
+    progress.write("build_cards")
     if anchored:
         winner=ranked.get("all_rounder")
         cards=[]
@@ -395,16 +412,20 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
          "start_here":"Choose weapons and review Build details. Equip manually in Destiny. Only Exotics found in this capture are considered.",
          "builds":cards, "private_inventory":True, "inventory_source":inv.provenance,
          "vault_review":{"items":[], "scope":"Read-only Bungie review. Exact copies used by these builds are held. No clear recommendations."}}
+    progress.write("validate_report")
     guard = vault_build_guard.build_guard(d,inv.rows)
     if not guard.complete:
         d["vault_review"]["scope"] += " Some exact matches could not be verified; keep all uncertain copies."
     report.validate(d)
+    progress.write("equip_preview")
     art_by, ids=dim_handoff.make_index(inv.rows)
     images, planned = {}, {}
     preview = preview_recipes(sorted(cards, key=report.display_order), art_by, ids, definitions)
     if include_art and monotonic()-started<67:
+        progress.write("gear_art")
         planned=public_art.requests_for(cards,art_by,definitions)
         images=art_fetch(planned)
+    progress.write("render_report")
     with TemporaryDirectory() as folder:
         path = Path(folder)/"report.html"
         report.html_report(d,path,protection=guard,hosted=True,art_by=art_by,art_images=images,preview_markers=True)
@@ -425,9 +446,18 @@ if __name__ == "__main__":
     parser.add_argument("--armor",default="")
     parser.add_argument("--armor-class",default="")
     parser.add_argument("--target-focus",default="")
+    parser.add_argument("--progress-file",type=Path,help=argparse.SUPPRESS)
     args=parser.parse_args()
+    progress=RankProgress(args.progress_file)
     try:
-        result=owned_gear_catalog(args.capture) if args.catalog else generate(args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,armor_class=args.armor_class,target_focus=args.target_focus)
-    except PinUnavailable as exc:
-        result={"pinError":exc.code}
-    sys.stdout.write(json.dumps(result,separators=(",",":")))
+        try:
+            result=owned_gear_catalog(args.capture,progress=progress) if args.catalog else generate(
+                args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,
+                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress)
+        except PinUnavailable as exc:
+            result={"pinError":exc.code}
+        progress.write("serialize_result")
+        sys.stdout.write(json.dumps(result,separators=(",",":")))
+    except Exception as error:
+        progress.write(progress.phase,error)
+        raise
