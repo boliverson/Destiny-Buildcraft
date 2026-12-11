@@ -47,7 +47,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "automaticTarget": True, "targetFocus": True, "targetElementReason": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         catalog=route==("/v44/owned-gear","POST")
         if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})

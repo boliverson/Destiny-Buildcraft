@@ -59,6 +59,32 @@ def element_note(guns, subclass, mode):
     return note
 
 
+GOAL_NAMES={"survival":"survivability","dps":"boss damage","orbs":"Orb generation",
+            "duels":"duels","control":"zone control","mobility":"mobility"}
+
+def target_element_explanation(comparison,subclass,candidate):
+    element,weapon=comparison["element"],comparison["weapon"]
+    state=comparison["comparison"]
+    if state=="ahead":
+        fit=f"This setup ranked higher overall than the best {element} setup evaluated with your pinned gear."
+        if (edge:=comparison.get("edge")) in GOAL_NAMES:
+            fit+=f" Its biggest estimated edge was {GOAL_NAMES[edge]}."
+    elif state=="tied":
+        fit=f"This setup tied the best evaluated {element} setup with your pinned gear. The ranker didn’t find a clear winner."
+    else:
+        fit=f"No complete {element} setup made the shortlist with your pinned gear."
+    route=candidate["route"]
+    # An actual selected aspect's documented effect, not a guessed interaction
+    # with the pinned weapon or a claim that one stat caused the win.
+    aspect=next((a for a in route["aspects"] if a.get("fit")),None)
+    if aspect:
+        effect=aspect["fit"].split(". ",1)[0].rstrip(".")
+        if len(effect)<=130:fit+=f" {aspect['name']}: {effect}."
+    article="an" if element=="Arc" else "a"
+    return {"title":f"Why {subclass} with {article} {element} weapon?",
+            "text":f"{fit} {weapon} stays {element}; it won’t count as {subclass} weapon damage."}
+
+
 def recipe(group, candidate, player, variant=None, role="performance"):
     route, armor, weapons = (candidate[k] for k in ("route", "armor", "weapons"))
     guns, pieces = weapons["pieces"], armor["pieces"]
@@ -314,6 +340,8 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
         if winner:
             group,best=winner
             card=recipe(group,best,player)
+            if automatic and (comparison:=ranked.get("pinned_element_comparison")):
+                card["target_element_reason"]=target_element_explanation(comparison,group["subclass"],best)
             label="Best all-rounder" if goal=="all" else card["focus"]
             card.update(name=f"{group['subclass']} {player} · {label}",balanced_fit=(goal=="all"))
             if goal=="all":

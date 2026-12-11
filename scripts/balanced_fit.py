@@ -1,22 +1,51 @@
 """Re-score the same legal setup across all objectives for one game mode."""
 import functools
 import build_evidence
+import exotic_pool
 import subclass_advisor
 
 CANDIDATES_PER_GOAL = 5
 MIN_SPREAD = 12.0
 
-def choose(scores):
+def score_keys(scores):
     """Equal goal weight; the weakest area gets extra weight, not a hard veto."""
     if not scores:
-        return None
+        return [], []
     columns=list(zip(*scores))
     ceilings=[max(c) for c in columns]
     spreads=[max(MIN_SPREAD,max(c)-min(c)) for c in columns]
-    def key(i):
-        diffs=[(v-top)/span for v,top,span in zip(scores[i],ceilings,spreads)]
+    def key(row):
+        diffs=[(v-top)/span for v,top,span in zip(row,ceilings,spreads)]
         return .65*sum(diffs)/len(diffs)+.35*min(diffs),min(diffs)
-    return max(range(len(scores)),key=key)
+    return [key(row) for row in scores],spreads
+
+def choose(scores):
+    keys,_=score_keys(scores)
+    return max(range(len(keys)),key=keys.__getitem__) if keys else None
+
+def pinned_element_comparison(scored, groups, keys, spreads, goals, winner, required_weapon):
+    """Describe the evaluated comparison without re-ranking or exposing raw scores."""
+    group_index,chosen=scored[winner][0]
+    picked=lambda candidate:next((p for p in candidate["weapons"]["pieces"]
+                                   if exotic_pool.key(p["name"])==required_weapon),None)
+    gun=picked(chosen)
+    element=gun.get("element") if gun else None
+    subclass=groups[group_index]["subclass"]
+    if element not in ("Arc","Solar","Void","Stasis","Strand") or element==subclass or subclass=="Prismatic":
+        return {}
+    matching=[j for j,((i,c),_) in enumerate(scored) if groups[i]["subclass"]==element
+              and (p:=picked(c)) and p.get("element")==element]
+    out={"weapon":gun["name"],"element":element}
+    if matching:
+        best_match=max(matching,key=keys.__getitem__)
+        differences=[(a-b)/scale for a,b,scale in zip(scored[winner][1],scored[best_match][1],spreads)]
+        out["comparison"]="ahead" if keys[winner]>keys[best_match] else "tied"
+        if differences and out["comparison"]=="ahead":
+            edge=max(range(len(differences)),key=differences.__getitem__)
+            if differences[edge]>.015:out["edge"]=goals[edge]
+    else:
+        out["comparison"]="none"
+    return out
 
 def scored_candidates(cls,sub,groups,inputs,args):
     # Imported here because this is a ranking strategy, not another inventory reader.
@@ -76,7 +105,7 @@ def scored_candidates(cls,sub,groups,inputs,args):
     return list(zip(alternatives,vectors))
 
 
-def best_all_rounder(cls,groups,inputs,args):
+def best_all_rounder(cls,groups,inputs,args,*,comparison=None):
     # Compare absolute estimates for the same goals across compatible subclasses,
     # not each subclass's scores relative to itself.
     scored=[]
@@ -84,12 +113,25 @@ def best_all_rounder(cls,groups,inputs,args):
         members=[(i,g) for i,g in enumerate(groups) if g["subclass"]==sub]
         for (n,c),vector in scored_candidates(cls,sub,[g for _,g in members],focus_inputs,args):
             scored.append(((members[n][0],c),vector))
-    return scored[choose([scores for _,scores in scored])][0] if scored else None
+    if not scored:
+        return None
+    keys,spreads=score_keys([scores for _,scores in scored])
+    winner=max(range(len(keys)),key=keys.__getitem__)
+    if comparison is not None and args.require_weapon:
+        goals=tuple(next(iter(inputs.values())))
+        comparison.update(pinned_element_comparison(scored,groups,keys,spreads,goals,winner,args.require_weapon))
+    return scored[winner][0]
 
 
-def best_for_goal(groups):
+def best_for_goal(groups,*,comparison=None,required_weapon=""):
     """Compare a single goal across subclasses without per-subclass normalization."""
-    def score(entry):
-        _,c=entry
-        return .62*c["armor"]["score"]+c["weapons"]["score"]+.78*c["route"]["subclass_score"]
-    return max(((i,c) for i,g in enumerate(groups) for c in g["candidates"]),key=score,default=None)
+    scored=[((i,c),[.62*c["armor"]["score"]+c["weapons"]["score"]+.78*c["route"]["subclass_score"]])
+            for i,g in enumerate(groups) for c in g["candidates"]]
+    if not scored:
+        return None
+    keys=[tuple(v) for _,v in scored]
+    winner=max(range(len(keys)),key=keys.__getitem__)
+    if comparison is not None and required_weapon:
+        comparison.update(pinned_element_comparison(scored,groups,keys,[MIN_SPREAD],
+                         [groups[scored[winner][0][0]]["focus"]],winner,required_weapon))
+    return scored[winner][0]

@@ -1,5 +1,8 @@
 # Changelog
 
+## Explain Target subclass choices
+- Explain off-element pinned weapons near the build title. Compare against the best matching subclass in the same evaluated pool, call out the strongest estimated advantage when one is supported, and explain that the weapon keeps its own damage type. No ranking or gear-action changes.
+
 ## Target game modes and focus
 - Automatic Target supports PvE all-round, survivability, boss damage and Orb generation, and PvP all-round, duels, zone control and mobility. PvP applies a bounded modeled-TTK preference and uses verified base or lower-weight Bungie shown armor stats. It still produces exactly one owned, pinned build and does not change Explore.
 
