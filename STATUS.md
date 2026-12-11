@@ -11,6 +11,7 @@ Buildcraft v43 direct inventory is on `main` after PR #1 and the hosted follow-u
 | Bungie equip candidate (v45) | Server-only, disabled and not routed. Mocked gear-only action and exact-copy readback verified; needs owner-session/UI integration and an explicitly confirmed in-game test before release. |
 | Report formats | Mobile web app and downloadable HTML. |
 | Pre-beta weapon ranking | Bounded Exotic weapon search and a rarity comparison in the fresh report; PvP Exotic-only effects remain unmodeled. Synthetic tests verify both modes. Private and live gameplay validation still required. |
+| Build Around Gear | One inventory-confirmed setup per chosen class, subclass, and goal. Keep one named weapon, one named armor piece, or both; no substitutes or variants. The Playtest is the only target for new hosted features. |
 | Weapon picker | Checked combinations in all three weapon slots; owned substitutions where possible; manual setup in Destiny. |
 | Private Crucible | Roll any PvE or PvP build and jump to its exact setup. No external handoff. |
 | Tracked returns | Paused until native loadout application can establish which pieces were borrowed; the web app blocks the retired tracker routes. |
