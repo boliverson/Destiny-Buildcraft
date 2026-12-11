@@ -304,7 +304,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             note),"pattern":row["set_pattern"]}
     return [b for k,b in out],([] if out else ["No legal five-piece combination found"])
 
-def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None):
+def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False):
     if required_weapon:
         pinned=[x for x in items if exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
         if not pinned:return [],["Required weapon not in the eligible inventory pool: "+required_weapon]
@@ -379,6 +379,13 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         return val+synergy+(w["tier"] or 0)*.9+power+perk_fit["base_points"]+perk_fit["catalyst_points"]
     grades={id(w):grade(w) for w in items}
     def score_weapon(w):return grades[id(w)]
+    def score_trio(build):
+        special=sum(i["ammo"]=="special" for i in build)
+        score=sum(grades[id(w)] for w in build)
+        if focus in PVP:
+            return score+pvp_fit.pair_adjustment(build[:2],focus,distance)
+        return score+(6 if special==1 else -30 if special==2 else -12 if focus=="dps" else -7)
+    if scorer:return score_trio
     by={}
     for slot in WEAPON_SLOTS:
         rs=sorted((i for i in items if i["slot"]==slot),key=score_weapon,reverse=True)
@@ -429,12 +436,6 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         # Grade the confirmed inventory by slot, including options that miss
         # the ordinary default's short combined-route shortlist.
         by={slot:sorted((w for w in items if w["slot"]==slot and w["availability"]=="exported"),key=score_weapon,reverse=True) for slot in WEAPON_SLOTS}
-    def score_trio(build):
-        special=sum(i["ammo"]=="special" for i in build)
-        score=sum(grades[id(w)] for w in build)
-        if focus in PVP:
-            return score+pvp_fit.pair_adjustment(build[:2],focus,distance)
-        return score+(6 if special==1 else -30 if special==2 else -12 if focus=="dps" else -7)
     def option(score,b,label):
         return {"score":round(score,2),"feel":label,"pieces":[{**packed(i),
                 "performance":evidence.get(id(i)),
@@ -600,7 +601,7 @@ def automatic_vault_usage(report,data):
         pair("PvE Solar Well + 1K variant",seed.get("candidate"))
     return usage
 
-def rank(argv=None, *, inventory_override=None):
+def rank(argv=None, *, inventory_override=None, required_armor='', balanced=False):
     aa=argparse.ArgumentParser(description=__doc__)
     aa.add_argument("paths",nargs="+",type=pathlib.Path)
     aa.add_argument("--class",dest="cls",choices=CLASSES)
@@ -676,6 +677,13 @@ def rank(argv=None, *, inventory_override=None):
     armor,weapons,exotic_policy=exotic_pool.merge(armor,weapons,cls,args.exclude_exotic,not args.owned_exotics_only,args.avoid_type)
     for w in weapons:
         if w["exotic"] and "exotic_effects" not in w:exotic_weapon_fit.annotate(w)
+    if required_armor:
+        matches=[a for a in armor if a["availability"]=="exported" and exotic_pool.key(a["name"])==required_armor]
+        if not matches or len({a["slot"] for a in matches})!=1:
+            raise ValueError("Required armor not in eligible inventory or spans multiple slots.")
+        slot=matches[0]["slot"]
+        pinned_exotic=any(a["exotic"] for a in matches)
+        armor=[a for a in armor if a in matches or (a["slot"]!=slot and not (pinned_exotic and a["exotic"]))]
     export_armor=exotic_pool.confirmed_only(armor)
     export_weapons=exotic_pool.confirmed_only(weapons)
     report={"inventory_counts":{k:len(data.get(k,[])) for k in ("armor","weapon","ghost")},"rankable_counts":{"armor_for_class":len(armor),"weapons":len(weapons)},"armor_by_class":dict(counts),"class":cls,"mode":args.mode,"ammo_availability_assumption":args.ammo,"distance":args.distance,"armor_perk_coverage":{"source":SET_SOURCE,"catalog_set_count":len(SET_RULES),"catalog_perk_count":sum(len(a) for a in SET_RULES.values()),"recognized_family_counts":dict(collections.Counter(i["set_candidate"] for i in armor if i["set_candidate"])),"unresolved_legendary_pieces":sum(not i["exotic"] and not i["set_candidate"] for i in armor),"owned_set_review":{k:SET_RULES[k] for k in sorted({i["set_candidate"] for i in armor if i["set_candidate"]})}},"equipped_armor":[i for i in armor if i["equipped"]],"equipped_weapon_candidates_all_classes":[{k:v for k,v in i.items() if k!="perks"} for i in weapons if i["equipped"]],"warnings":["Mode-specific heuristic ranks with scoped benchmark estimates; no claim of measured damage for the actual loadout.","Set candidates and selectable perk combinations need confirmation. DIM cannot prove subclass or mod unlocks.","Power is a soft preference only when --min-power is provided."],"groups":[]}
@@ -686,7 +694,7 @@ def rank(argv=None, *, inventory_override=None):
     report["exotic_access"]=exotic_policy
     if args.mode!="pvp" and args.focus in ("all","dps"):
         report["observed_rotation_evidence"]=damage_review.observed(cls, weapons)
-    report["community_comparisons"]=build_evidence.seeds(armor,weapons,cls) if args.mode!="pvp" and args.subclass in ("all","Solar") and args.focus in ("all","dps") and not args.require_weapon and not args.require_super and not args.require_exotic and "solo" not in args.encounter and not args.skip_subclass_ranking else []
+    report["community_comparisons"]=build_evidence.seeds(armor,weapons,cls) if args.mode!="pvp" and args.subclass in ("all","Solar") and args.focus in ("all","dps") and not args.require_weapon and not args.require_super and not args.require_exotic and not required_armor and "solo" not in args.encounter and not args.skip_subclass_ranking else []
     report["artifact_catalog"]={"source":artifact_advisor.INDEX["source"],"source_data_date":artifact_advisor.INDEX["source_data_date"],"artifact_count":len(artifact_advisor.INDEX["artifacts"]),"perk_slots_indexed":sum(len(a["perks"]) for a in artifact_advisor.INDEX["artifacts"]),"curated_effect_count":len(artifact_advisor.REVIEW),"ownership_provided":bool(args.artifact)}
     report["subclass_catalog"]={k:subclass_advisor.CATALOG[k] for k in ("source","version","retrieved")}
     report["subclass_catalog"]["reviewed_fragment_count"]=len(subclass_advisor.FRAGMENTS)
@@ -697,6 +705,7 @@ def rank(argv=None, *, inventory_override=None):
         "experimental":"A community-seeded comparison requiring encounter-specific testing.",
     }
     portfolio_groups=[]
+    balanced_inputs={}
     def eligible(focus, pinned_weapon=False):
         def check(armor,weapons,route):
             names={p["name"] for p in armor["pieces"]}; guns=weapons["pieces"]
@@ -722,6 +731,8 @@ def rank(argv=None, *, inventory_override=None):
     for sub,focus in itertools.product(SUBS if args.subclass=="all" else (args.subclass,),domain if args.focus=="all" else (args.focus,)):
         ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter) if cls else ([],list(ARMOR_SLOTS))
         wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots)
+        if balanced:
+            balanced_inputs[focus] = (armor, weapons, range_for(focus))
         artifact_status="not evaluated"
         if focus in PVP:
             artifact_status="disabled" if args.playlist in ("trials","competitive") else "not scored; verify playlist rules and PvP effect separately"
@@ -798,7 +809,14 @@ def rank(argv=None, *, inventory_override=None):
             "evaluated_layouts":layouts,
             "chosen_layout":performance["armor"]["set_pattern"] if performance else None,
             "scope":"Armor fit estimates for layouts found in legal candidate search, not DPS or proof of playlist activation."}
-    if args.weapon_variety=="balanced" and not args.require_weapon and not args.require_exotic:
+    if balanced:
+        from balanced_fit import best_all_rounder
+        winner=best_all_rounder(cls,args.subclass,portfolio_groups,balanced_inputs,args)
+        if winner:
+            i,c=winner
+            group=report["groups"][i]
+            report["all_rounder"]=(group,prepare(c,group["subclass"],group["focus"]))
+    if args.weapon_variety=="balanced" and not args.require_weapon and not args.require_exotic and not required_armor:
         for i,c in weapon_portfolio.alternatives(portfolio_groups).items():
             g=report["groups"][i]
             g["recommendations"]["variety"]=prepare(c,g["subclass"],g["focus"])

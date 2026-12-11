@@ -186,7 +186,7 @@ def pick_fragments(pool, aspects, sub, super_, focus, seeded, *, score_cache=Non
     return contributions, used, weak_swap, context
 
 @functools.lru_cache(maxsize=1024)
-def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, required_super="", weapon_names=(), required_grenade=""):
+def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, required_super="", weapon_names=(), required_grenade="", fixed=None):
     tree = CATALOG["classes"][cls][sub]
     pvp = focus in PVP
     cx = set(tags)
@@ -207,9 +207,15 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
     if exotic == "Cuirass of the Falling Star": supers = [s for s in supers if s["name"] == "Thundercrash"]
     if exotic == "Phoenix Protocol": supers = [s for s in supers if s["name"] == build_evidence.WELL]
     if exotic == "Wormhusk Crown": cx.add("dodge_recovery")
+    if fixed:
+        fixed_super, fixed_grenade, fixed_aspects, fixed_fragments = fixed
+        supers = [s for s in supers if s["name"]==fixed_super]
+        grenades = [g for g in grenades if g==fixed_grenade]
     options = []
     scores, fragment_sets = {}, {}
     for pair, super_, grenade in itertools.product(itertools.combinations(tree["aspects"], 2), supers, grenades):
+        if fixed and tuple(a["name"] for a in pair)!=fixed_aspects:
+            continue
         if exotic == "Omnioculus" and not pvp and "Trapper's Ambush" in names(tree["aspects"]) and "Trapper's Ambush" not in names(pair):
             continue
         context = set(cx)
@@ -231,9 +237,21 @@ def advise(cls, sub, focus, tags, exotic, distance, super_element, confirmed, re
         a_score, aspects = aspect_score(pair, focus, context)
         slots = sum(a["slots"] for a in pair)
         fragment_key = (slots, super_["element"], frozenset(context))
-        if fragment_key not in fragment_sets:
-            fragment_sets[fragment_key] = pick_fragments(pool, pair, sub, super_, focus, context, score_cache=scores)
-        f_score, picks, swap, active = fragment_sets[fragment_key]
+        if fixed:
+            f_score, picks, swap, active = 0, [], None, set(context)
+            known={f["name"]:f for f in pool}
+            if len(fixed_fragments)>slots or any(f not in known for f in fixed_fragments):
+                continue
+            for name in fixed_fragments:
+                points, pick, signals = fragment_score(known[name],sub,super_,focus,active)
+                f_score += points
+                active.update(signals)
+                if pick:
+                    picks.append(pick)
+        else:
+            if fragment_key not in fragment_sets:
+                fragment_sets[fragment_key] = pick_fragments(pool, pair, sub, super_, focus, context, score_cache=scores)
+            f_score, picks, swap, active = fragment_sets[fragment_key]
         # Suppress add-dependent choices for an add-free boss and close supers at ranged bosses.
         s_score = SUPER_DPS.get(super_["name"], 0) - (6 if distance == "ranged" and super_["name"] in SUPER_CLOSE else 0) if focus == "dps" else 0
         if exotic in ("Celestial Nighthawk", "Cuirass of the Falling Star") and focus == "dps": s_score += 7
