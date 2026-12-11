@@ -1,5 +1,9 @@
 # Changelog
 
+## Reuse Explore inventory preparation
+- Reuse normalized inventory and only the public metadata needed for report art and exact equip previews across an unchanged Explore snapshot. Keep the existing three-minute bounded private memo; changed snapshots rebuild.
+- Reduce repeated weapon lookups during loadout diversity comparisons without changing candidates, scoring weights, or tie order. PvE still evaluates each subclass independently.
+
 ## Explore PvP shortlist reuse and gear interactions
 - Reuse per-goal generic PvP weapon candidates for an unchanged capture. Preserve progressive results, exact copies, and separate armor and subclass evaluation.
 - Give owned Sidearms with Mechaneer's Tricksleeves and SMGs with Peacekeepers a bounded chance to earn a slot. Show the utility reason on winning builds; do not raise modeled damage or grant a blanket element bonus.

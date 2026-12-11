@@ -17,7 +17,8 @@ from gear_pins import PinUnavailable, TARGET_FOCUSES, validate
 import dim_handoff
 import public_art
 from preview_recipes import preview_recipes
-from inventory import load_inventory
+from inventory import Inventory, load_inventory
+import explore_memo
 from manifest_subset import shared_public_subset
 from manifest_cache import public_manifest
 import pvp_fit
@@ -314,7 +315,7 @@ def owned_gear_catalog(capture, fixture_items=None, *, progress=None):
     return {"capturedAt":inv.provenance["captured_at"],"items":values}
 
 
-def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None, gear_links=False, pvp_cache=None):
+def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_class='', target_focus='', fixture_items=None, include_art=True, art_fetch=public_art.thumbnails, progress=None, gear_links=False, pvp_cache=None, preparation=None):
     progress = progress or RankProgress()
     started=monotonic()
     automatic=(player,subclass)==("auto","auto") and mode in TARGET_FOCUSES
@@ -324,7 +325,18 @@ def generate(capture, player, subclass, mode, *, weapon='', armor='', armor_clas
         raise ValueError("Choose a focus for this Target mode.")
     goal=target_focus or "all"
     requested_player,requested_subclass=player,subclass
-    inv,definitions = load_capture(capture, fixture_items, progress=progress)
+    prepared = explore_memo.prepared_inventory(preparation) if preparation is not None and fixture_items is None else None
+    if prepared is not None:
+        progress.write("reuse_inventory")
+        rows, provenance, definitions = prepared
+        inv = Inventory(rows, provenance=provenance)
+    else:
+        inv,definitions = load_capture(capture, fixture_items, progress=progress)
+        if preparation is not None and fixture_items is None:
+            preparation["inventory"] = {"rows": inv.rows, "provenance": inv.provenance,
+                                        "definitions": explore_memo.public_gear_metadata(definitions)}
+            # Use the same metadata shape on a cold and warm run.
+            definitions = preparation["inventory"]["definitions"]
     progress.write("find_pins")
     pins = {"weapon": validate(weapon), "armor": validate(armor)}
     anchored=any(pins.values())
@@ -470,32 +482,29 @@ if __name__ == "__main__":
     parser.add_argument("--armor-class",default="")
     parser.add_argument("--target-focus",default="")
     parser.add_argument("--progress-file",type=Path,help=argparse.SUPPRESS)
-    parser.add_argument("--pvp-memo",type=Path,help=argparse.SUPPRESS)
+    parser.add_argument("--explore-memo",type=Path,help=argparse.SUPPRESS)
     args=parser.parse_args()
-    memo={}
-    if args.pvp_memo:
-        try:
-            if args.pvp_memo.stat().st_size<=2*1024*1024:
-                memo.update(json.loads(args.pvp_memo.read_text()))
-        except (OSError,ValueError,TypeError):
-            pass
+    memo=explore_memo.read(args.explore_memo)
+    pvp_cache=memo.get("pvp")
+    if not isinstance(pvp_cache,dict):
+        pvp_cache={}
+        if args.explore_memo:
+            memo["pvp"]=pvp_cache
+    before_inventory=memo.get("inventory")
+    before_pvp_keys=set(pvp_cache)
     progress=RankProgress(args.progress_file)
     try:
         try:
             result=owned_gear_catalog(args.capture,progress=progress) if args.catalog else generate(
                 args.capture,args.player,args.subclass,args.mode,weapon=args.weapon,armor=args.armor,
-                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress,gear_links=args.gear_links,pvp_cache=memo)
+                armor_class=args.armor_class,target_focus=args.target_focus,progress=progress,gear_links=args.gear_links,pvp_cache=pvp_cache,
+                preparation=memo if args.explore_memo else None)
         except PinUnavailable as exc:
             result={"pinError":exc.code}
         progress.write("serialize_result")
         sys.stdout.write(json.dumps(result,separators=(",",":")))
-        if args.pvp_memo and memo:
-            try:
-                payload=json.dumps(memo,separators=(",",":")).encode()
-                if len(payload)<=2*1024*1024:
-                    args.pvp_memo.write_bytes(payload)
-            except OSError:
-                pass
+        if memo.get("inventory") is not before_inventory or set(pvp_cache)!=before_pvp_keys:
+            explore_memo.write(args.explore_memo,memo)
     except Exception as error:
         progress.write(progress.phase,error)
         raise

@@ -638,18 +638,22 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
             for j,p in enumerate(b):
                 anchors.setdefault((j,p["name"]),(score,b))
         picks={tuple(id(p) for p in b):(score,b) for score,b in [*eligible[:750],*anchors.values()]}
-        def merit(v):
-            score,b=v;n=tuple(p["name"] for p in b)
-            reuse=sum((5 if j<2 else 3)*uses[j,p["name"]]+1.5*kinds[j,p["type"]] for j,p in enumerate(b))
+        # Names and weapon types don't change as the diversity penalties
+        # update. Reuse them without changing candidate order or tie breaks.
+        features={key:(tuple(p["name"] for p in b),tuple(p["type"] for p in b)) for key,(score,b) in picks.items()}
+        def merit(key):
+            score,_=picks[key]
+            n,k=features[key]
+            reuse=sum((5*uses[0,n[0]]+1.5*kinds[0,k[0]],5*uses[1,n[1]]+1.5*kinds[1,k[1]],3*uses[2,n[2]]+1.5*kinds[2,k[2]]))
             return score-reuse-8*used_pairs[n[:2]]-2*uses[2,n[2]],score
         while len(result)<18 and picks:
-            idx=min(picks,key=lambda k:tuple(-x for x in merit(picks[k])))
-            score,b=picks.pop(idx);n=tuple(p["name"] for p in b)
+            idx=max(picks,key=merit)
+            score,b=picks.pop(idx);n,k=features.pop(idx)
             if n in name_keys:continue
             name_keys.add(n);used_pairs[n[:2]]+=1
-            for j,p in enumerate(b):
-                uses[j,p["name"]]+=1;kinds[j,p["type"]]+=1
-            label=f'{b[0]["type"]} + {b[1]["type"]} pairing'
+            for j in range(3):
+                uses[j,n[j]]+=1;kinds[j,k[j]]+=1
+            label=f"{k[0]} + {k[1]} pairing"
             result.append({"score":round(score,2),"feel":label,
                 "pieces":[{**packed(i),"performance":evidence.get(id(i)),
                            "perk_cues":[p for p in active(i) if p["selected"] or p["name"].lower().removeprefix("enhanced ") in targets or p["name"].lower() in elements]} for i in b]})
