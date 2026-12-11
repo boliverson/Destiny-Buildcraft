@@ -1,7 +1,7 @@
 # Changelog
 
 ## Build Around Gear
-- Rank one complete setup for a chosen subclass and goal, keeping the named owned weapon, armor, or both. Standard recommendations are unchanged.
+- Rank one complete setup for a chosen subclass and PvE or PvP mode, keeping the named owned weapon, armor, or both. Standard recommendations are unchanged.
 
 ## Pre-beta weapon ranking review
 - Keep a bounded set of distinct Exotic weapon candidates in each slot, even when many similar Legendary rolls fill the general shortlist. Keep the strongest evaluated setup as the default, regardless of rarity.

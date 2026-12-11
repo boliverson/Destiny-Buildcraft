@@ -8,11 +8,6 @@ MESSAGES = {
     "PIN_NO_BUILD": "No complete build fits those pieces for this subclass and mode.",
 }
 
-GOAL_MODE = {
-    "dps":"pve", "survival":"pve", "orbs":"pve",
-    "duels":"pvp", "control":"pvp", "mobility":"pvp",
-}
-
 class PinUnavailable(ValueError):
     def __init__(self, code):
         super().__init__(MESSAGES[code])

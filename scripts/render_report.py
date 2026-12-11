@@ -790,7 +790,8 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
     filters=select("mode","Modes",[x for x in FOCUSES if any(b["mode"]==x for b in ordered)])+select("subclass","Subclasses",[x for x in ELEMENTS if any(b["subclass"]==x for b in ordered)])+select("focus","Goals",[x for fs in FOCUSES.values() for x in fs if any(b["focus"]==x for b in ordered)])+select("situation","Situations",[x for x in SITUATIONS if any(x in b.get("situations",[]) for b in ordered)])
     elements={}
     for i,b in enumerate(ordered):
-        tags=list(dict.fromkeys([b["mode"],b["subclass"],b["focus"],*b.get("situations",[])]))
+        focus_badge="All-rounder" if b.get("balanced_fit") else b["focus"]
+        tags=list(dict.fromkeys([b["mode"],b["subclass"],focus_badge,*b.get("situations",[])]))
         role=RECOMMENDATION_ROLES.get(b.get("recommendation_role"))
         if b.get("pvp_map") and b.get("recommendation_role")=="performance":role="Estimated trial pick"
         why,where=pvp_caption(b)

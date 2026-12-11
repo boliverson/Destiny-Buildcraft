@@ -1,5 +1,5 @@
 """Private v44 ranker WSGI service, behind an HTTPS reverse proxy."""
-from gear_pins import GOAL_MODE, MESSAGES, from_header
+from gear_pins import MESSAGES, from_header
 
 import hmac
 import json
@@ -17,7 +17,7 @@ MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
 
 
-def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', goal=''):
+def run_rank(snapshot, player, subclass, mode, *, weapon='', armor=''):
     env = os.environ.copy()
     env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
     with TemporaryDirectory(prefix="buildcraft-refresh-") as folder:
@@ -26,7 +26,7 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', goal=''):
         output = Path(folder) / "result.json"
         with output.open("wb") as stream:
             subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
-                            "--weapon="+weapon,"--armor="+armor,"--goal="+goal],
+                            "--weapon="+weapon,"--armor="+armor],
                            stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                            timeout=80,check=True,cwd=HERE.parent,env=env)
         if not 0 < output.stat().st_size <= MAX_RESULT:
@@ -47,7 +47,7 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
         if route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
         auth=environ.get("HTTP_AUTHORIZATION","").encode("utf-8")
@@ -64,10 +64,8 @@ def app(secret, runner=run_rank):
             pins={kind:from_header(environ.get("HTTP_X_BUILDCRAFT_PIN_"+kind.upper(),"")) for kind in ("weapon","armor")}
         except ValueError:
             return send("400 Bad Request",{"error":"Invalid gear name."})
-        goal=environ.get("HTTP_X_BUILDCRAFT_GOAL","")
-        if (any(pins.values()) and (sub=="all" or not goal or GOAL_MODE.get(goal)!=mode)
-                or goal and not any(pins.values())):
-            return send("400 Bad Request",{"error":"Choose a single subclass, goal, and at least one gear piece."})
+        if any(pins.values()) and (sub=="all" or mode=="both"):
+            return send("400 Bad Request",{"error":"Choose one subclass and either PvE or PvP."})
         length=environ.get("CONTENT_LENGTH","")
         n=int(length) if length.isascii() and length.isdigit() and len(length)<10 else -1
         if n<1 or n>MAX_INPUT:
@@ -78,7 +76,7 @@ def app(secret, runner=run_rank):
             raw=environ["wsgi.input"].read(n)
             if len(raw)!=n:
                 return send("400 Bad Request",{"error":"The inventory capture was incomplete."})
-            result=runner(raw,cls,sub,mode,goal=goal,**pins) if any(pins.values()) else runner(raw,cls,sub,mode)
+            result=runner(raw,cls,sub,mode,**pins) if any(pins.values()) else runner(raw,cls,sub,mode)
             code=result.get("pinError")
             if isinstance(code,str) and code in MESSAGES:
                 return send("422 Unprocessable Entity",{"code":code,"error":MESSAGES[code]})
