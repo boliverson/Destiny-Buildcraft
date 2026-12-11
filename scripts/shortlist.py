@@ -172,10 +172,11 @@ def perk_entries(r):
 def item(r,kind,slot):
     di={"name":r["Name"],"slot":slot,"type":r.get("Type"),"tier":number(r.get("Tier")),"power":number(r.get("Power")),"exotic":r["Rarity"]=="Exotic","equipped":r.get("Equipped","").lower()=="true"}
     di.update(availability="exported", location=location(r), masterwork_type=r.get("Masterwork Type") or None, masterwork_tier=number(r.get("Masterwork Tier")), identify=reader_label(r,kind,slot))
+    di['masterworked']=r.get('Masterworked')=='true'
     pe=perk_entries(r)
     di["copy_suffix"]=vault_compare.suffix(r) or None
     if kind=="armor":
-        di.update(masterworked=r.get('Masterworked')=='true',set_candidate=set_name(r),base={s:number(r.get(s+" (Base)")) for s in STATS},shown={s:number(r.get(s)) for s in STATS},energy=number(r.get("Energy Capacity")),archetype=r.get("Archetype") or None,slot_cues=[{"name":p,"selected":a} for p,a in pe],perk_cues=[p for p,a in pe if a and (p.lower().startswith("spirit of ") or p.lower() in ARMOR_EFFECTS or (r["Rarity"]=="Exotic" and pe and p==pe[0][0]))])
+        di.update(set_candidate=set_name(r),base={s:number(r.get(s+" (Base)")) for s in STATS},shown={s:number(r.get(s)) for s in STATS},energy=number(r.get("Energy Capacity")),archetype=r.get("Archetype") or None,slot_cues=[{"name":p,"selected":a} for p,a in pe],perk_cues=[p for p,a in pe if a and (p.lower().startswith("spirit of ") or p.lower() in ARMOR_EFFECTS or (r["Rarity"]=="Exotic" and pe and p==pe[0][0]))])
     else:
         di.update(definition_hash=r.get("Hash"),rpm=number(r.get("ROF")),mag=number(r.get("Mag")),ammo=(r.get("Ammo") or "").lower(),element=r.get("Element"),perks=[{"name":p,"selected":a} for p,a in pe],duel_stats={k:number(r.get(k)) for k in ("Range","Stability","Handling","AA")},archetype=r.get("Archetype") or None)
     return exotic_weapon_fit.annotate(di,r.get("Hash")) if kind=="weapon" and di["exotic"] else di
@@ -217,7 +218,7 @@ def armor_shape_bonus(totals):
     return 4*min(reached,2)+6*(reached==3)+sum(min(v,101) for v in top)/101
 
 
-MASTERWORK_PREFERENCE = .35
+MASTERWORK_PREFERENCE = .75
 
 
 def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",encounter=(),*,target_stats=False,prefer_shape=False):
@@ -346,7 +347,7 @@ def armor_candidates(items,cls,sub,focus,beam,min_power,ammo,required_exotic="",
             note),"pattern":row["set_pattern"]}
     return [b for k,b in out],([] if out else ["No legal five-piece combination found"])
 
-def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False,target_ttk=False):
+def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,phase=10,heavy_ammo=None,required_weapon="",variety=True,encounter=(),perk_snapshots=None,*,matrix=None,scorer=False,target_ttk=False,prefer_masterwork=False):
     if required_weapon:
         pinned=[x for x in items if exotic_pool.key(x["name"])==exotic_pool.key(required_weapon)]
         if not pinned:return [],["Required weapon not in the eligible inventory pool: "+required_weapon]
@@ -419,7 +420,8 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         elif distance=="close" and w["type"]=="Sword":val+=8
         perk_fit=exotic_weapon_fit.fit(w,focus,sub,distance,phase,encounter)
         return val+synergy+(w["tier"] or 0)*.9+power+perk_fit["base_points"]+perk_fit["catalyst_points"]
-    grades={id(w):grade(w) for w in items}
+    grades={id(w):grade(w)+(MASTERWORK_PREFERENCE if prefer_masterwork and w.get("masterworked") is True else 0)
+            for w in items}
     # A repeatable subclass-matching weapon is a loadout feature, not a tax
     # on every unmatched slot. Do not confuse Kinetic slot with damage type.
     # Prismatic has no single matching element; PvP has its own fit model.
@@ -805,7 +807,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
         return c
     for sub,focus in itertools.product(SUBS if args.subclass=="all" else (args.subclass,),domain if args.focus=="all" else (args.focus,)):
         ac,am=armor_candidates(armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,target_stats=args.target_pvp,prefer_shape=args.prefer_armor_shape) if cls else ([],list(ARMOR_SLOTS))
-        wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,target_ttk=args.target_pvp)
+        wc,wm=weapon_candidates(weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,target_ttk=args.target_pvp,prefer_masterwork=args.prefer_armor_shape)
         if balanced:
             balanced_inputs.setdefault(sub,{})[focus] = (armor, weapons, range_for(focus))
         artifact_status="not evaluated"
@@ -842,7 +844,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
                 recommendations["ready"]=performance
             else:
                 owned_a,_=armor_candidates(export_armor,cls,sub,focus,args.beam,args.min_power,args.ammo,args.require_exotic,args.encounter,prefer_shape=args.prefer_armor_shape)
-                owned_w,_=weapon_candidates(export_weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots)
+                owned_w,_=weapon_candidates(export_weapons,sub,focus,args.min_power,range_for(focus),{t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,args.heavy_ammo,args.require_weapon,True,args.encounter,perk_snapshots,prefer_masterwork=args.prefer_armor_shape)
                 ready_routes=subclass_advisor.rank(cls,sub,focus,owned_a,owned_w,args.encounter,range_for(focus),args.super_element,args.unlocked_fragment,len(owned_w),args.require_super,candidate_filter=valid,required_grenade=args.require_grenade)
                 ready=weapon_portfolio.performance([c for r in ready_routes if gear_ready(c:=envelope(r,owned_a,owned_w))])
                 if ready:recommendations["ready"]=prepare(ready,sub,focus)
@@ -961,7 +963,7 @@ def rank(argv=None, *, inventory_override=None, required_armor='', balanced=Fals
     for seed in report["community_comparisons"]:
         wa, wm = weapon_candidates(weapons,"Solar","dps",args.min_power,args.distance,
                                     {t.casefold() for t in args.prefer_type},args.duel_hp,args.boss_phase,
-                                    args.heavy_ammo,seed["must_use_weapon"],True,("fireteam",*args.encounter),perk_snapshots)
+                                    args.heavy_ammo,seed["must_use_weapon"],True,("fireteam",*args.encounter),perk_snapshots,prefer_masterwork=args.prefer_armor_shape)
         aa_rows, am = armor_candidates(armor,cls,"Solar","dps",args.beam,args.min_power,args.ammo,
                                        seed["consider_exotic"] or "",prefer_shape=args.prefer_armor_shape)
         context=(set(args.encounter)-{"solo"})|{"fireteam"}

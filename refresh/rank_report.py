@@ -141,6 +141,8 @@ def recipe(group, candidate, player, variant=None, role="performance"):
         if priority["masterworked"]:
             n=priority["masterworked"]
             notes.append(f"{n} of 5 armor pieces marked Masterworked by Bungie.")
+        if weapon_count:=sum(g.get("masterworked") is True for g in guns):
+            notes.append(f"{weapon_count} of 3 weapons marked Masterworked by Bungie.")
         if notes:
             b["armor_sets"]={**b["armor_sets"],"note":b["armor_sets"]["note"]+" "+" ".join(notes)}
     if variant:

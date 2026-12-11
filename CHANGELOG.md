@@ -1,7 +1,7 @@
 # Changelog
 
 ## Prefer balanced armor stats
-- Favor hosted builds with three shown armor stats over 100 where the inventory supports them. Give verified Masterworked armor a small tie-break without adding stat points or overriding other build requirements.
+- Favor hosted builds with three shown armor stats over 100 where the inventory supports them. Give verified Masterworked weapons and armor a small tie-break without adding stat points or overriding other build requirements.
 ## Load Playtest images independently
 - Let Playtest request validated public icon paths instead of embedded thumbnails, so ranking finishes without waiting for image requests. Standalone reports retain embedded art.
 

@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"refresh"),str(ROOT/"scripts")]
 from inventory import ARMOR_STATS, normalize_bungie
 from rank_report import generate
-from shortlist import ARMOR_SLOTS, MASTERWORK_PREFERENCE, STATS, armor_candidates, armor_shape_bonus
+from shortlist import ARMOR_SLOTS, MASTERWORK_PREFERENCE, STATS, armor_candidates, armor_shape_bonus, item, weapon_candidates
 from test_v43_bungie_inventory import fixture
 
 
@@ -65,6 +65,8 @@ class ArmorShapePreference(unittest.TestCase):
             row["state"]=5 if i==0 else 1 if i==1 else 0
             capture["components"]["stats"][row["itemInstanceId"]]={"stats":{
                 h:{"value":21 if stat in ("Health","Class","Grenade") else 0} for h,stat in ARMOR_STATS.items()}}
+        pinned_weapon=next(row for c in capture["characters"] for row in c["inventory"] if row["itemHash"]==302)
+        pinned_weapon["state"]=4
         normalized=normalize_bungie(capture,items)
         self.assertEqual(sum(row.get("Masterworked")=="true" for row in normalized.rows["armor"]),1)
         with tempfile.TemporaryDirectory() as folder:
@@ -76,3 +78,20 @@ class ArmorShapePreference(unittest.TestCase):
         self.assertEqual(result["builds"],1)
         self.assertIn("3 armor stats over 100:",result["html"])
         self.assertIn("1 of 5 armor pieces marked Masterworked by Bungie.",result["html"])
+        self.assertIn("1 of 3 weapons marked Masterworked by Bungie.",result["html"])
+
+    def test_weapon_masterwork_uses_verified_flag_and_affects_both_modes(self):
+        capture,items=fixture()
+        inv=normalize_bungie(capture,items)
+        owned=[item(row,"weapon",row["Category"]) for row in inv.rows["weapon"]]
+        upgraded={**owned[0],"masterworked":True}
+        fake={**owned[0],"masterworked":False,"masterwork_tier":10}
+        for focus in ("survival","duels"):
+            score=weapon_candidates([*owned,upgraded,fake],"Void",focus,0,"mixed",set(),
+                                     scorer=True,prefer_masterwork=True)
+            self.assertAlmostEqual(score([upgraded,*owned[1:]])-score(owned),MASTERWORK_PREFERENCE)
+            self.assertAlmostEqual(score([fake,*owned[1:]]),score(owned))
+            unchanged=weapon_candidates([*owned,upgraded],"Void",focus,0,"mixed",set(),
+                                         scorer=True,prefer_masterwork=False)
+            self.assertAlmostEqual(unchanged([upgraded,*owned[1:]]),unchanged(owned))
+

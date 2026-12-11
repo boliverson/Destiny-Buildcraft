@@ -67,7 +67,8 @@ def scored_candidates(cls,sub,groups,inputs,args):
     for f,(a,w,distance) in inputs.items():
         score_trio=sl.weapon_candidates(w,sub,f,args.min_power,distance,set(),args.duel_hp,
                                         args.boss_phase,args.heavy_ammo,variety=False,
-                                        encounter=args.encounter,scorer=True,target_ttk=getattr(args,"target_pvp",False))
+                                        encounter=args.encounter,scorer=True,target_ttk=getattr(args,"target_pvp",False),
+                                        prefer_masterwork=getattr(args,"prefer_armor_shape",False))
         weapon_scores[f]=({p["identify"]:p for p in w},score_trio)
 
     @functools.lru_cache(maxsize=64)
