@@ -1,5 +1,8 @@
 # Changelog
 
+## Owned gear search
+- Add the authenticated ranker catalog for Target, grouping owned copies by name and exposing no instance IDs. Reuse a bounded selection of public item definitions across matching inventory reads.
+
 ## Subclass and weapon synergy
 - Prefer a practical subclass-matched Primary or Special in PvE, especially for survival and orb generation. Keep strong off-element options and explicit weapon pins.
 - Show the actual weapon damage type separately from its equipment slot and explain elemental fit and off-element Exotic roles.

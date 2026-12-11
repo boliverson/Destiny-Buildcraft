@@ -17,7 +17,7 @@ MAX_INPUT = 12 * 1024 * 1024
 MAX_RESULT = 6 * 1024 * 1024
 
 
-def run_rank(snapshot, player, subclass, mode, *, weapon='', armor=''):
+def run_rank(snapshot, player, subclass, mode, *, weapon='', armor='', catalog=False):
     env = os.environ.copy()
     env.setdefault("BUILDCRAFT_PUBLIC_MANIFEST_CACHE", str(Path(gettempdir()) / "buildcraft-public-manifest"))
     with TemporaryDirectory(prefix="buildcraft-refresh-") as folder:
@@ -26,7 +26,7 @@ def run_rank(snapshot, player, subclass, mode, *, weapon='', armor=''):
         output = Path(folder) / "result.json"
         with output.open("wb") as stream:
             subprocess.run([sys.executable,str(HERE/"rank_report.py"),str(capture),player,subclass,mode,
-                            "--weapon="+weapon,"--armor="+armor],
+                            "--weapon="+weapon,"--armor="+armor]+(["--catalog"] if catalog else []),
                            stdin=subprocess.DEVNULL, stdout=stream,stderr=subprocess.DEVNULL,
                            timeout=80,check=True,cwd=HERE.parent,env=env)
         if not 0 < output.stat().st_size <= MAX_RESULT:
@@ -47,25 +47,29 @@ def app(secret, runner=run_rank):
             return [body]
         route = (environ.get("PATH_INFO"), environ.get("REQUEST_METHOD"))
         if route == ("/healthz", "GET"):
-            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
-        if route != ("/v44/rank","POST"):
+            return send("200 OK", {"service": "buildcraft-ranker", "buildAroundGear": True, "balancedGearRanking": True, "ownedGearCatalog": True, "allSubclasses": True, "gearArtDiagnostics": True, "publicManifestReuse": True, "concurrentHealthChecks": True})
+        catalog=route==("/v44/owned-gear","POST")
+        if not catalog and route != ("/v44/rank","POST"):
             return send("404 Not Found",{"error":"Unavailable."})
         auth=environ.get("HTTP_AUTHORIZATION","").encode("utf-8")
         if not hmac.compare_digest(auth,("Bearer "+secret).encode()):
             return send("401 Unauthorized",{"error":"Private ranking service."})
         if environ.get("CONTENT_TYPE","").split(";",1)[0]!="application/json":
             return send("415 Unsupported Media Type",{"error":"Expected a private Bungie capture."})
-        cls=environ.get("HTTP_X_BUILDCRAFT_CLASS")
-        sub=environ.get("HTTP_X_BUILDCRAFT_SUBCLASS")
-        mode=environ.get("HTTP_X_BUILDCRAFT_MODE")
-        if cls not in ("Hunter","Titan","Warlock") or sub not in ("Solar","Arc","Void","Stasis","Strand","Prismatic","all") or mode not in ("pve","pvp","both"):
-            return send("400 Bad Request",{"error":"Choose a class, subclass and mode."})
-        try:
-            pins={kind:from_header(environ.get("HTTP_X_BUILDCRAFT_PIN_"+kind.upper(),"")) for kind in ("weapon","armor")}
-        except ValueError:
-            return send("400 Bad Request",{"error":"Invalid gear name."})
-        if any(pins.values()) and (sub=="all" or mode=="both"):
-            return send("400 Bad Request",{"error":"Choose one subclass and either PvE or PvP."})
+        if catalog:
+            cls,sub,mode,pins="Hunter","Void","pve",{}
+        else:
+            cls=environ.get("HTTP_X_BUILDCRAFT_CLASS")
+            sub=environ.get("HTTP_X_BUILDCRAFT_SUBCLASS")
+            mode=environ.get("HTTP_X_BUILDCRAFT_MODE")
+            if cls not in ("Hunter","Titan","Warlock") or sub not in ("Solar","Arc","Void","Stasis","Strand","Prismatic","all") or mode not in ("pve","pvp","both"):
+                return send("400 Bad Request",{"error":"Choose a class, subclass and mode."})
+            try:
+                pins={kind:from_header(environ.get("HTTP_X_BUILDCRAFT_PIN_"+kind.upper(),"")) for kind in ("weapon","armor")}
+            except ValueError:
+                return send("400 Bad Request",{"error":"Invalid gear name."})
+            if any(pins.values()) and (sub=="all" or mode=="both"):
+                return send("400 Bad Request",{"error":"Choose one subclass and either PvE or PvP."})
         length=environ.get("CONTENT_LENGTH","")
         n=int(length) if length.isascii() and length.isdigit() and len(length)<10 else -1
         if n<1 or n>MAX_INPUT:
@@ -76,7 +80,7 @@ def app(secret, runner=run_rank):
             raw=environ["wsgi.input"].read(n)
             if len(raw)!=n:
                 return send("400 Bad Request",{"error":"The inventory capture was incomplete."})
-            result=runner(raw,cls,sub,mode,**pins) if any(pins.values()) else runner(raw,cls,sub,mode)
+            result=runner(raw,cls,sub,mode,catalog=True) if catalog else (runner(raw,cls,sub,mode,**pins) if any(pins.values()) else runner(raw,cls,sub,mode))
             code=result.get("pinError")
             if isinstance(code,str) and code in MESSAGES:
                 return send("422 Unprocessable Entity",{"code":code,"error":MESSAGES[code]})
