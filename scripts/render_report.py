@@ -78,6 +78,7 @@ def validate(d):
                 seen_set.add(key)
             if sum(max(x["equipped"] for x in sets["active"] if x["set"]==name) for name in {x["set"] for x in sets["active"]})>5:
                 raise ValueError("Set bonus audit counts more than five pieces.")
+        if "element_fit_note" in b:require(b["element_fit_note"],"Weapon element fit",950)
         if "rank_exotic_note" in b:require(b["rank_exotic_note"],"Exotic ranking note",950)
         choice=b.get("weapon_choice")
         if choice is not None:
@@ -573,6 +574,8 @@ def gear_tiles(build,art=None):
         items=[]
         for label,name,note in rows:
             extra=f'<small class="gear-note">{esc(note)}</small>' if note else ''
+            if title=="Weapons" and (element:=build.get("weapon_elements",{}).get(label)):
+                extra=f'<small class="gear-note">{esc(element)}</small>'+extra
             icon=art.get(label,"")
             cls="gear-row has-art" if icon else "gear-row"
             items.append(f'<div class="{cls}">{icon}<dt>{esc(label)}</dt><dd><strong>{esc(name)}</strong>{extra}</dd></div>')
@@ -846,6 +849,8 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
         attrs=' '.join(f'data-{k}="{esc(b[k].lower())}"' for k in ("mode","subclass","focus"))
         situ=esc('|'.join(k.lower() for k in b.get("situations",[])))
         headline=gear_tiles(b,{dim_handoff.SLOT_LABELS[slot]:icon for slot,icon in card_art[i].items()})
+        if note:=b.get("element_fit_note"):
+            headline+=f'<p class="muted">{esc(note)}</p>'
         choice=(f' data-choice-label="{esc(b.get("choice_label","Recommended setup"))}" data-choice-summary="{esc(b.get("choice_summary",""))}"' if i in group_indexes else '')
         if b.get("weapon_matrix_id"):
             choice+=f' data-matrix-selection="{esc(json.dumps(build_choices.tuple_for(b),ensure_ascii=True))}"'

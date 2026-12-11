@@ -34,6 +34,31 @@ PRIORITIES = {"survival": "Health and Class", "dps": "Weapons and Super",
               "control": "Grenade and Class", "mobility": "Class and Weapons"}
 
 
+def element_note(guns, subclass, mode):
+    if subclass not in shortlist.ELEMENTS:
+        return "Prismatic has no single matching element. Weapons are picked for this setup’s role."
+    if mode=="PvP":
+        return "PvP favors range, handling and weapon pairing over a damage-type match."
+    anchors=[w for w in guns if w["element"]==subclass and w["ammo"] in ("primary","special")]
+    anchors.sort(key=lambda w:w["ammo"]!="primary")
+    if anchors:
+        anchor=anchors[0]
+        cues=[p["name"] for p in anchor.get("perk_cues",[]) if p["selected"] and
+              p["name"].casefold().removeprefix("enhanced ") in shortlist.ELEMENT_PERKS[subclass]]
+        bonus=f" with {', '.join(cues[:2])}" if cues else ""
+        note=f"{anchor['name']}{bonus} gives this build a {subclass} option for matching-element triggers."
+    else:
+        note=f"No {subclass} Primary or Special in this setup. It is not built around matching weapon final blows."
+    off=next((w for w in guns if w["exotic"] and w["element"] and w["element"]!=subclass),None)
+    if off:
+        fit=off.get("exotic_fit",{})
+        why="not a subclass match; no matching-element benefit assumed"
+        if fit.get("base_points") and fit.get("role"):
+            why=fit["role"].rstrip(".")
+        note+=f" Off-element Exotic: {off['name']} ({off['element']}) · {why}."
+    return note
+
+
 def recipe(group, candidate, player, variant=None, role="performance"):
     route, armor, weapons = (candidate[k] for k in ("route", "armor", "weapons"))
     guns, pieces = weapons["pieces"], armor["pieces"]
@@ -66,6 +91,8 @@ def recipe(group, candidate, player, variant=None, role="performance"):
     b = dict(name=name[:110], mode=mode, subclass=subclass, focus=focus_label, setup=setup, armor=armor_text, weapons=weapon_text,
              armor_copies=[p["identify"] for p in pieces], weapon_copies=[p["identify"] for p in guns],
              recommendation_role=role, tradeoff=tradeoff,
+             weapon_elements={dim_handoff.SLOT_LABELS[w["slot"]]:w["element"] for w in guns if w["element"]},
+             element_fit_note=element_note(guns, subclass, mode),
              mods=f"Prioritize {PRIORITIES[focus]}. Unmodded base stats are not verified.",
              armor_sets=armor["armor_sets"], armor_mods=route["armor_mods"],
              subclass_fit={"class":player, "super":route["super"]["name"], "grenade":route["grenade"],

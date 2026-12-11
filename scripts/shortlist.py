@@ -378,12 +378,30 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         perk_fit=exotic_weapon_fit.fit(w,focus,sub,distance,phase,encounter)
         return val+synergy+(w["tier"] or 0)*.9+power+perk_fit["base_points"]+perk_fit["catalyst_points"]
     grades={id(w):grade(w) for w in items}
+    # A repeatable subclass-matching weapon is a loadout feature, not a tax
+    # on every unmatched slot. Do not confuse Kinetic slot with damage type.
+    # Prismatic has no single matching element; PvP has its own fit model.
+    elemental_loop={}
+    if focus not in PVP and sub in ELEMENTS:
+        for w in items:
+            if w["element"]!=sub or w["ammo"] not in ("primary","special"):
+                continue
+            matching_perk=any(p["selected"] and p["name"].casefold().removeprefix("enhanced ") in elements
+                              for p in active(w))
+            if focus in ("orbs","survival") and "no_adds" not in encounter:
+                points=18 if w["ammo"]=="primary" else 11
+                if matching_perk:points+=5
+            else:
+                # Boss damage is still driven by damage-window fit.
+                points=6 if w["ammo"]=="primary" else 5
+            elemental_loop[id(w)]=points
     def score_weapon(w):return grades[id(w)]
     def score_trio(build):
         special=sum(i["ammo"]=="special" for i in build)
         score=sum(grades[id(w)] for w in build)
         if focus in PVP:
             return score+pvp_fit.pair_adjustment(build[:2],focus,distance)
+        score+=max(elemental_loop.get(id(build[0]),0),elemental_loop.get(id(build[1]),0))
         return score+(6 if special==1 else -30 if special==2 else -12 if focus=="dps" else -7)
     if scorer:return score_trio
     by={}
@@ -418,6 +436,17 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         # crowds a slot, especially when the required weapon uses the Exotic slot.
         for i in [w for w in rs if not w["exotic"]][:4]:
             if i not in by[slot]:by[slot].append(i)
+        # The trio bonus is not in the per-slot grade: retain two matching
+        # candidates so a large vault cannot prune its best elemental options.
+        if slot!="Power" and elemental_loop:
+            matched=sorted((w for w in rs if id(w) in elemental_loop),
+                           key=lambda w:score_weapon(w)+elemental_loop[id(w)],reverse=True)
+            elemental_names=set()
+            for w in matched:
+                if w["name"] in elemental_names:continue
+                elemental_names.add(w["name"])
+                if w not in by[slot]:by[slot].append(w)
+                if len(elemental_names)>=2:break
         # Reserve a small comparison pool independently of the general cut.
         # Different copies of the same Exotic must not consume both places.
         names=set()
@@ -438,6 +467,7 @@ def weapon_candidates(items,sub,focus,min_power,distance,preferred,duel_hp=230,p
         by={slot:sorted((w for w in items if w["slot"]==slot and w["availability"]=="exported"),key=score_weapon,reverse=True) for slot in WEAPON_SLOTS}
     def option(score,b,label):
         return {"score":round(score,2),"feel":label,"pieces":[{**packed(i),
+                **({"exotic_fit":exotic_weapon_fit.fit(i,focus,sub,distance,phase,encounter)} if i["exotic"] and focus not in PVP else {}),
                 "performance":evidence.get(id(i)),
                 "perk_cues":[p for p in active(i) if p["selected"] or p["name"].lower().removeprefix("enhanced ") in targets or p["name"].lower() in elements]} for i in b]}
     if matrix:

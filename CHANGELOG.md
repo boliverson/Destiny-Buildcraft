@@ -1,5 +1,9 @@
 # Changelog
 
+## Subclass and weapon synergy
+- Prefer a practical subclass-matched Primary or Special in PvE, especially for survival and orb generation. Keep strong off-element options and explicit weapon pins.
+- Show the actual weapon damage type separately from its equipment slot and explain elemental fit and off-element Exotic roles.
+
 ## Build Around Gear
 - Rank one complete setup for a chosen subclass and PvE or PvP mode, keeping the named owned weapon, armor, or both. Standard recommendations are unchanged.
 
