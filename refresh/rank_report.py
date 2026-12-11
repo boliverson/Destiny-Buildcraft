@@ -131,6 +131,9 @@ def recipe(group, candidate, player, variant=None, role="performance"):
                                   or "Use the listed Aspects for the stated goal."),
                            "swap_note":"Recheck triggers if you change a Fragment.",
                            "availability":"Check subclass, ability and Fragment unlocks in Destiny."})
+    if changes:=[{"slot": WEAPON_SLOTS[w["slot"]], "name": w["name"], "picks": w["native_weapon_changes"]}
+                 for w in guns if w.get("native_weapon_changes")]:
+        b["native_weapon_changes"] = changes
     if mode == "PvE":
         pairing = pve_pairing.explanation(armor,guns,focus,route.get("context", ()))
         if pairing:

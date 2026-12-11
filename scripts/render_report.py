@@ -837,6 +837,12 @@ def html_report(d,path,vault_views=(),vault_icons=None,roll_index=None,vault_det
                 q=b["weapon_choice"]
                 rows=''.join(f'<li><strong>{esc(label)}:</strong> {esc(q[key])}</li>' for key,label in (("exotic","Exotic"),("legendary","Legendary"),("catalyst","Catalyst"),("verdict","Why this wins here")))
                 fields.append(f'<dt>Exotic vs. Legendary</dt><dd><ul>{rows}</ul></dd>')
+            if k=="weapons" and b.get("native_weapon_changes"):
+                rows=''.join('<li><strong>'+esc(w["name"])+':</strong> '+esc(p["socket"])+
+                             ' · '+esc(p["current"])+' → '+esc(p["recommended"])+
+                             (' (enhanced)' if p["enhanced"] else '')+'</li>'
+                             for w in b["native_weapon_changes"] for p in w["picks"])
+                fields.append('<dt>Weapon perk picks</dt><dd><ul>'+rows+'</ul></dd>')
             if k=="weapons" and b.get("weapon_performance"):
                 rows=''.join(f'<li><strong>{esc(x["label"])}:</strong> {esc(x["result"])}</li>' for x in b["weapon_performance"])
                 fields.append(f'<dt>Weapon performance</dt><dd><ul>{rows}</ul></dd>')
