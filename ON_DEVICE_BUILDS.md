@@ -18,6 +18,25 @@ Players need to submit multiple builds, browse Vault during generation, open eac
 - One local Python run of refresh/benchmark.py took 0.82 s for 1,000 synthetic weapons, 320 armor pieces and 48 Hunter Void setups across both modes. Repeated fixture shapes and local definitions omit network, browser and device costs. No mobile result or production bottleneck attribution yet.
 - Baseline rerun on this revision passed 177 Python tests, six round-tracker scripts and three hosting suites. No personal data, live gear actions or deployed app validation.
 
+## Branding milestone • Lightforge
+
+The owner approved Lightforge and the original Forge icon for this same app. Keep the performance work independent of domain registration. No purchase, public launch, deployment or DNS change is authorized by this plan.
+
+### Domain and name review • 2026-12-12
+
+- Preferred candidate pending owner selection is lightforgeapp.com. Alternative is lightforgebuilds.com. Both returned HTTP 404 from Verisign RDAP, as did lightforged2.com, lightforgehq.com and playlightforge.com. This means no registration record was found at check time. Confirm availability, premium status and renewal cost at a registrar immediately before purchase.
+- lightforge.com and getlightforge.com had Verisign registration records. lightforge.app had a Google registry record. lightforge.gg had delegated nameservers. Treat all four as taken.
+- Repeat checks using https://rdap.verisign.com/com/v1/domain/lightforgeapp.com with the desired .com name, https://pubapi.registry.google/rdap/domain/lightforge.app and https://dns.google/resolve?name=lightforge.gg&type=NS.
+- [Lightforge Games](https://find-and-update.company-information.service.gov.uk/company/BR023240) has used this name in gaming. Review current trademarks, app stores and possible consumer confusion before public release. Domain checks do not establish rights to a name.
+
+### Implementation checklist for the actual Playtest client
+
+1. Locate the approved original PNG from the branding conversation. Confirm SHA-256 `37bb9e620cd85c9df3439c110fdd11676edbe165823e3141a817b322e1e4483b`. Preserve the midnight navy background, cyan anvil and diamond, orange billet and four-point spark. If unavailable, request the original before exporting assets. No artwork is included in this planning commit.
+2. On a feature branch, update app title, visible name and manifest name/short_name to Lightforge. Keep the existing repository, installed app identity, origin, scope, authentication callbacks, account keys and saved builds stable. Keep the current private site functional without a new domain.
+3. Provide a 180 px Apple touch icon, 192 and 512 px PNG manifest icons, a separate maskable icon with sufficient padding around the horn and spark, and small favicons. Version asset URLs. Verify icon requests return images rather than sign-in HTML without exposing account data. Avoid caching private responses.
+4. Test fresh and existing installs on iPad and iPhone Safari and Android Chrome, including small icon legibility, mask cropping, cold launch, sign-in return, saved builds and offline errors. Record any reinstall requirements. Verify no changes to ranking or gear actions.
+5. Treat any domain migration as a separate release. Verify host support, TLS, owner access, OAuth redirects, origin-bound storage migration, session handling and rollback before switching. Keep the old origin available during validation. Never commit real deployment settings.
+
 ## 1. Measure before porting
 
 1. Run the commands below and record revision, versions and machine. Create a repeatable synthetic benchmark with cold and warm runs. Retain the original fixture and add varied sockets, perk options, tier, armor, duplicate copies, missing components, multiple characters and realistic unique roll counts. Include small and 1,000+ weapon cases.
@@ -79,4 +98,4 @@ Add worker contract, browser and parity commands as implemented. Use synthetic f
 
 ### Resume checkpoint
 
-Only the planning document is complete. No runtime changes. Next step after approval is milestone 1, beginning with locating the current Playtest client and recording the baseline.
+Planning and initial domain research are complete. Branding and performance implementation remain pending. No runtime changes. Next step after approval is milestone 1, beginning with locating the current Playtest client and recording the baseline.
